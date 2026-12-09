@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="draw_pad"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_draw_short"
+        android:shortcutLongLabel="@string/shortcut_draw_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.trace.launcher"
+            android:targetClass="com.trace.launcher.MainActivity"
+            android:data="trace://draw" />
+    </shortcut>
+</shortcuts>

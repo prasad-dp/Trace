@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_draw_short">Draw Trace</string>
+    <string name="shortcut_draw_long">Open Trace Draw Pad</string>
+    <string name="widget_draw_desc">Open Trace Draw Pad to sketch a gesture and launch</string>
+    <string name="widget_wide_prompt">Tap to draw a Trace &amp; launch</string>
+    <string name="overlay_notif_channel">Trace Quick Triggers</string>
+    <string name="overlay_notif_title">Trace Floating Trigger Active</string>
+    <string name="overlay_notif_body">Tap the floating bubble anywhere to draw a gesture</string>
+</resources>
