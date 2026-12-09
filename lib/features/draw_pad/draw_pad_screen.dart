@@ -36,6 +36,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
   String? _statusBanner;
   bool _isExecuting = false;
   bool _awaitingFreshGesture = false;
+  bool _isAmbiguous = false;
   int? _ghostHintIndex;
   String? _lastConfidentMatchId;
   TraceItem? _adaptiveCandidate;
@@ -76,6 +77,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
         _awaitingFreshGesture = false;
       }
       _statusBanner = null;
+      _isAmbiguous = false;
       _adaptiveCandidate = null;
       _adaptiveStrokes = null;
       _lastConfidentMatchId = null;
@@ -149,6 +151,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
       _strokes.removeLast();
       _activePoints = [];
       _awaitingFreshGesture = false;
+      _isAmbiguous = false;
       _statusBanner = null;
       if (_strokes.isEmpty) {
         _topMatch = null;
@@ -181,6 +184,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
     setState(() {
       _candidates = matches.take(3).toList();
       _topMatch = top;
+      _isAmbiguous = false;
     });
   }
 
@@ -190,10 +194,23 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
     final match = _topMatch;
 
     if (match != null && match.score >= settings.confidenceThreshold) {
+      if (TraceGestureRecognizer.isAmbiguousTopPair(
+        _candidates,
+        settings.confidenceThreshold,
+      )) {
+        if (settings.hapticFeedback) {
+          HapticFeedback.selectionClick();
+        }
+        setState(() {
+          _isAmbiguous = true;
+        });
+        return;
+      }
       await _launchMatch(match);
     } else {
       setState(() {
         _awaitingFreshGesture = true;
+        _isAmbiguous = false;
       });
     }
   }
@@ -215,6 +232,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
 
     setState(() {
       _isExecuting = true;
+      _isAmbiguous = false;
       _statusBanner = 'Launching ${match.trace.name}...';
       _pulseColor = match.trace.color;
       _adaptiveCandidate = null;
@@ -281,6 +299,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
       _strokes.removeLast();
       _activePoints = [];
       _awaitingFreshGesture = false;
+      _isAmbiguous = false;
       _statusBanner = null;
       if (_strokes.isEmpty) {
         _topMatch = null;
@@ -301,6 +320,7 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
       _candidates = const [];
       _statusBanner = null;
       _awaitingFreshGesture = false;
+      _isAmbiguous = false;
     });
   }
 
@@ -601,11 +621,13 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
                             color: tc.textSecondary,
                             isBusy: false,
                           )
-                        : (settings.showLiveMatchPreview && _topMatch != null)
+                        : ((settings.showLiveMatchPreview || _isAmbiguous) &&
+                                _topMatch != null)
                             ? _CandidateBar(
                                 key: const ValueKey('candidates'),
                                 candidates: _candidates,
                                 threshold: settings.confidenceThreshold,
+                                isAmbiguous: _isAmbiguous,
                                 onSelect: _launchMatch,
                               )
                             : Text(
@@ -1115,11 +1137,13 @@ class _CandidateBar extends StatelessWidget {
     super.key,
     required this.candidates,
     required this.threshold,
+    required this.isAmbiguous,
     required this.onSelect,
   });
 
   final List<TraceMatch> candidates;
   final double threshold;
+  final bool isAmbiguous;
   final ValueChanged<TraceMatch> onSelect;
 
   @override
@@ -1154,9 +1178,12 @@ class _CandidateBar extends StatelessWidget {
 
     final top = closeCandidates.first;
     final hasMatch = top.score >= threshold;
-    final leadTint = hasMatch
-        ? TraceTheme.adaptiveInk(context, top.trace.color)
-        : tc.proGold;
+    final useAmbiguousStyle = isAmbiguous && hasMatch;
+    final leadTint = useAmbiguousStyle
+        ? tc.proGold
+        : (hasMatch
+            ? TraceTheme.adaptiveInk(context, top.trace.color)
+            : tc.proGold);
 
     return SizedBox(
       height: 36,
@@ -1170,18 +1197,24 @@ class _CandidateBar extends StatelessWidget {
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: hasMatch
-                    ? (isDark ? leadTint.withValues(alpha: 0.14) : tc.surface)
-                    : tc.proGoldBg,
+                color: useAmbiguousStyle
+                    ? tc.proGoldBg
+                    : (hasMatch
+                        ? (isDark ? leadTint.withValues(alpha: 0.14) : tc.surface)
+                        : tc.proGoldBg),
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: hasMatch ? leadTint : tc.proGoldBorder,
+                  color: useAmbiguousStyle
+                      ? tc.proGoldBorder
+                      : (hasMatch ? leadTint : tc.proGoldBorder),
                 ),
                 boxShadow: TraceTheme.cardShadow(context),
               ),
               child: Center(
                 child: Text(
-                  hasMatch ? 'Match' : 'No match · Closest',
+                  useAmbiguousStyle
+                      ? 'Pick one'
+                      : (hasMatch ? 'Match' : 'No match · Closest'),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,

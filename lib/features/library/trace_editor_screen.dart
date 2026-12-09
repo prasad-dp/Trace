@@ -113,18 +113,26 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
       return;
     }
 
-    final probe = _draftStrokes.isNotEmpty
-        ? _draftStrokes
-        : (_samples.isNotEmpty ? _samples.first : const <TraceStroke>[]);
-    if (probe.isEmpty) {
+    final probes = <List<TraceStroke>>[
+      if (_draftStrokes.isNotEmpty) _draftStrokes,
+      ..._samples,
+    ];
+    if (probes.isEmpty) {
       if (_conflictMatch != null) setState(() => _conflictMatch = null);
       return;
     }
 
-    final matches = TraceGestureRecognizer.recognize(probe, others);
-    final top = matches.isNotEmpty && matches.first.score >= 0.75
-        ? matches.first
-        : null;
+    TraceMatch? top;
+    for (final probe in probes) {
+      if (probe.isEmpty) continue;
+      final matches = TraceGestureRecognizer.recognize(probe, others);
+      if (matches.isNotEmpty &&
+          matches.first.score >= TraceGestureRecognizer.conflictWarningFloor) {
+        if (top == null || matches.first.score > top.score) {
+          top = matches.first;
+        }
+      }
+    }
     if (_conflictMatch?.trace.id != top?.trace.id ||
         _conflictMatch?.score != top?.score) {
       setState(() => _conflictMatch = top);
@@ -703,7 +711,7 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${(_conflictMatch!.score * 100).round()}% similar to "${_conflictMatch!.trace.name}" — consider a more distinct stroke',
+                      '${(_conflictMatch!.score * 100).round()}% similar to "${_conflictMatch!.trace.name}" — add 2–3 samples or adjust shape',
                       style: TextStyle(fontSize: 12, color: tc.textPrimary),
                     ),
                   ),
@@ -715,7 +723,9 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
           if (_samples.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
-              'Saved Samples (${_samples.length}) — more samples improve accuracy',
+              _samples.length < 3
+                  ? 'Saved Samples (${_samples.length}/3 recommended) — more samples improve accuracy'
+                  : 'Saved Samples (${_samples.length}) — multi-sample accuracy active',
               style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 8),

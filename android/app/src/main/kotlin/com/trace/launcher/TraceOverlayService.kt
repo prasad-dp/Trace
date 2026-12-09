@@ -56,12 +56,14 @@ class TraceOverlayService : Service() {
     private var canvasView: TraceOverlayView? = null
     private var statusText: TextView? = null
     private var matchDot: View? = null
+    private var ambiguousContainer: LinearLayout? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var library: List<NativeTraceItem> = emptyList()
     private var config = OverlayConfig()
     private var strokeSettings = OverlayStrokeSettings()
     private var topMatch: NativeTraceMatch? = null
+    private var lastMatches: List<NativeTraceMatch> = emptyList()
     private var awaitingFresh = false
     private var isExecuting = false
 
@@ -156,10 +158,12 @@ class TraceOverlayService : Service() {
             onStrokeStart = {
                 handler.removeCallbacks(autoLaunchRunnable)
                 resetIdleTimer()
+                hideAmbiguousChoices()
                 if (awaitingFresh) {
                     canvasView?.clearCanvas()
                     awaitingFresh = false
                     topMatch = null
+                    lastMatches = emptyList()
                     updateStatusPill("Draw any Trace", strokeSettings.strokeColorValue)
                 }
             },
@@ -171,7 +175,9 @@ class TraceOverlayService : Service() {
                 if ((canvasView?.totalPathLengthPx() ?: 0.0) < minSwipePx) {
                     canvasView?.clearCanvas()
                     topMatch = null
+                    lastMatches = emptyList()
                     awaitingFresh = false
+                    hideAmbiguousChoices()
                     updateStatusPill("Draw any Trace", strokeSettings.strokeColorValue)
                     return@TraceOverlayView
                 }
@@ -188,6 +194,8 @@ class TraceOverlayService : Service() {
                 handler.removeCallbacks(autoLaunchRunnable)
                 awaitingFresh = false
                 topMatch = null
+                lastMatches = emptyList()
+                hideAmbiguousChoices()
                 updateStatusPill("Draw any Trace", strokeSettings.strokeColorValue)
             }
         )
@@ -263,7 +271,9 @@ class TraceOverlayService : Service() {
         val clearBtn = makeChipButton("Clear", dp) {
             handler.removeCallbacks(autoLaunchRunnable)
             topMatch = null
+            lastMatches = emptyList()
             awaitingFresh = false
+            hideAmbiguousChoices()
             canvas.clearCanvas()
             updateStatusPill("Draw any Trace", strokeSettings.strokeColorValue)
             resetIdleTimer()
@@ -334,6 +344,22 @@ class TraceOverlayService : Service() {
             }
         )
 
+        val pickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+        }
+        topContainer.addView(
+            pickRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(8)
+            }
+        )
+
         container.addView(
             topContainer,
             FrameLayout.LayoutParams(
@@ -387,6 +413,7 @@ class TraceOverlayService : Service() {
             canvasView = canvas
             statusText = pill
             matchDot = dot
+            ambiguousContainer = pickRow
             resetIdleTimer()
         } catch (_: Exception) {
             stopSelf()
@@ -416,7 +443,9 @@ class TraceOverlayService : Service() {
 
     private fun evaluate(strokes: List<List<NativePoint>>) {
         if (library.isEmpty() || strokes.isEmpty()) return
+        hideAmbiguousChoices()
         val matches = TraceNativeRecognizer.recognize(strokes, library)
+        lastMatches = matches
         val top = matches.firstOrNull()
         topMatch = top
         if (top != null) {
@@ -434,6 +463,29 @@ class TraceOverlayService : Service() {
         } else {
             updateStatusPill("No match yet", strokeSettings.strokeColorValue)
         }
+    }
+
+    private fun hideAmbiguousChoices() {
+        ambiguousContainer?.apply {
+            removeAllViews()
+            visibility = View.GONE
+        }
+    }
+
+    private fun showAmbiguousChoices(first: NativeTraceMatch, second: NativeTraceMatch) {
+        val row = ambiguousContainer ?: return
+        val density = resources.displayMetrics.density
+        val dp = { v: Int -> (v * density).roundToInt() }
+        row.removeAllViews()
+        for (candidate in listOf(first, second)) {
+            val pct = (candidate.score * 100).roundToInt()
+            val chip = makeChipButton("${candidate.trace.name} · $pct%", dp) {
+                launchMatch(candidate)
+            }
+            row.addView(chip)
+        }
+        row.visibility = View.VISIBLE
+        updateStatusPill("Close match — tap one below", Color.parseColor("#F59E0B"))
     }
 
     private fun updateStatusPill(text: String, color: Int) {
@@ -461,7 +513,22 @@ class TraceOverlayService : Service() {
             return
         }
 
+        if (TraceNativeRecognizer.isAmbiguousTopPair(lastMatches, strokeSettings.confidenceThreshold)) {
+            if (strokeSettings.hapticFeedback) {
+                triggerHaptic()
+            }
+            showAmbiguousChoices(lastMatches[0], lastMatches[1])
+            resetIdleTimer()
+            return
+        }
+
+        launchMatch(match)
+    }
+
+    private fun launchMatch(match: NativeTraceMatch) {
+        if (isExecuting) return
         isExecuting = true
+        hideAmbiguousChoices()
         if (strokeSettings.hapticFeedback) {
             triggerHaptic()
         }
@@ -474,6 +541,7 @@ class TraceOverlayService : Service() {
             updateStatusPill(msg, match.trace.colorValue)
             canvasView?.clearCanvas()
             topMatch = null
+            lastMatches = emptyList()
             if (config.overlayAutoClose) {
                 handler.postDelayed({ stopSelf() }, 420)
             } else {

@@ -902,6 +902,369 @@ void main() {
     expect(scribbleMatches.first.score, lessThan(0.62));
   });
 
+  test('Recognizer regression matrix: straight lines rejected, sloppy starters accepted, O vs C separated', () {
+    final starters = buildStarterTraces();
+
+    // 1. Plain straight lines (\, /, -, |) must NEVER falsely trigger any starter glyph (< 0.56).
+    final straightLines = <String, List<TraceStroke>>{
+      'diagonal_down_right': const [
+        TraceStroke(points: [Point2D(x: 30, y: 30), Point2D(x: 210, y: 230)]),
+      ],
+      'diagonal_down_left': const [
+        TraceStroke(points: [Point2D(x: 210, y: 30), Point2D(x: 30, y: 230)]),
+      ],
+      'horizontal': const [
+        TraceStroke(points: [Point2D(x: 20, y: 120), Point2D(x: 220, y: 125)]),
+      ],
+      'vertical': const [
+        TraceStroke(points: [Point2D(x: 120, y: 20), Point2D(x: 125, y: 230)]),
+      ],
+    };
+
+    for (final entry in straightLines.entries) {
+      final matches = TraceGestureRecognizer.recognize(entry.value, starters);
+      expect(matches, isNotEmpty, reason: entry.key);
+      expect(
+        matches.first.score,
+        lessThan(0.56),
+        reason:
+            'Straight line "${entry.key}" falsely scored ${(matches.first.score * 100).toStringAsFixed(1)}% for ${matches.first.trace.name}',
+      );
+    }
+
+    // 2. Natural sloppy hand-drawn gestures for each starter should score >= 0.70.
+    final sloppyCases = <String, List<TraceStroke>>{
+      'starter_torch': const [
+        TraceStroke(
+          points: [
+            Point2D(x: 170, y: 24),
+            Point2D(x: 84, y: 124),
+            Point2D(x: 176, y: 128),
+            Point2D(x: 92, y: 234),
+          ],
+        ),
+      ],
+      // Slightly imperfect O that doesn't quite touch at the end
+      'starter_browser': const [
+        TraceStroke(
+          points: [
+            Point2D(x: 120, y: 36),
+            Point2D(x: 192, y: 74),
+            Point2D(x: 204, y: 132),
+            Point2D(x: 168, y: 194),
+            Point2D(x: 110, y: 202),
+            Point2D(x: 50, y: 168),
+            Point2D(x: 38, y: 104),
+            Point2D(x: 78, y: 50),
+            Point2D(x: 108, y: 42),
+          ],
+        ),
+      ],
+      'starter_camera': const [
+        TraceStroke(
+          points: [
+            Point2D(x: 186, y: 58),
+            Point2D(x: 132, y: 32),
+            Point2D(x: 72, y: 58),
+            Point2D(x: 48, y: 122),
+            Point2D(x: 74, y: 186),
+            Point2D(x: 134, y: 208),
+            Point2D(x: 188, y: 182),
+          ],
+        ),
+      ],
+      'starter_clip_search': const [
+        TraceStroke(
+          points: [
+            Point2D(x: 46, y: 52),
+            Point2D(x: 122, y: 206),
+            Point2D(x: 196, y: 58),
+          ],
+        ),
+      ],
+      'starter_media': const [
+        TraceStroke(
+          points: [
+            Point2D(x: 44, y: 204),
+            Point2D(x: 68, y: 52),
+            Point2D(x: 124, y: 136),
+            Point2D(x: 178, y: 48),
+            Point2D(x: 200, y: 198),
+          ],
+        ),
+      ],
+      // "+" drawn horizontal stroke first (reverse of starter template order)
+      'starter_flow_focus': const [
+        TraceStroke(points: [Point2D(x: 36, y: 124), Point2D(x: 204, y: 120)]),
+        TraceStroke(points: [Point2D(x: 122, y: 38), Point2D(x: 118, y: 206)]),
+      ],
+    };
+
+    for (final entry in sloppyCases.entries) {
+      final matches = TraceGestureRecognizer.recognize(entry.value, starters);
+      expect(matches, isNotEmpty, reason: entry.key);
+      expect(
+        matches.first.trace.id,
+        entry.key,
+        reason: 'Expected ${entry.key}, got ${matches.first.trace.id}',
+      );
+      expect(
+        matches.first.score,
+        greaterThanOrEqualTo(0.70),
+        reason:
+            'Sloppy ${entry.key} only scored ${(matches.first.score * 100).toStringAsFixed(1)}%',
+      );
+    }
+
+    // 3. O vs C separation check
+    final oScoreMap = {
+      for (final m in TraceGestureRecognizer.recognize(
+        sloppyCases['starter_browser']!,
+        starters,
+      ))
+        m.trace.id: m.score,
+    };
+    expect(
+      oScoreMap['starter_browser']! - oScoreMap['starter_camera']!,
+      greaterThan(0.10),
+    );
+
+    final cScoreMap = {
+      for (final m in TraceGestureRecognizer.recognize(
+        sloppyCases['starter_camera']!,
+        starters,
+      ))
+        m.trace.id: m.score,
+    };
+    expect(
+      cScoreMap['starter_camera']! - cScoreMap['starter_browser']!,
+      greaterThan(0.10),
+    );
+
+    // 4. Midpoint cache-key discrimination (same endpoints/lengths, different midpoint)
+    final traceA = TraceItem(
+      id: 'cache_shape_test',
+      name: 'Curve A',
+      colorValue: 0xFF000000,
+      iconCodePoint: 0,
+      createdAt: DateTime(2026),
+      action: const TraceAction(
+        type: TraceActionType.url,
+        target: 'https://example.com',
+        label: 'Test',
+      ),
+      samples: const [
+        [
+          TraceStroke(
+            points: [
+              Point2D(x: 0.2, y: 0.2),
+              Point2D(x: 0.8, y: 0.2),
+              Point2D(x: 0.8, y: 0.8),
+            ],
+          ),
+        ],
+      ],
+    );
+    final traceB = traceA.copyWith(
+      samples: const [
+        [
+          TraceStroke(
+            points: [
+              Point2D(x: 0.2, y: 0.2),
+              Point2D(x: 0.2, y: 0.8),
+              Point2D(x: 0.8, y: 0.8),
+            ],
+          ),
+        ],
+      ],
+    );
+    final mA = TraceGestureRecognizer.recognize(traceA.samples.first, [traceA]);
+    final mB = TraceGestureRecognizer.recognize(traceB.samples.first, [traceB]);
+    expect(mA.first.score, greaterThan(0.95));
+    expect(mB.first.score, greaterThan(0.95));
+  });
+
+  test('Recognizer cleans jitter + lift-off hooks, handles counter-clockwise O, separates Z vs 2, and detects ambiguous top pairs', () {
+    final starters = buildStarterTraces();
+
+    // 1. Dense jittery "V" with a tiny sharp lift-off hook at the end
+    final jitteryHookV = [
+      const TraceStroke(
+        points: [
+          Point2D(x: 42, y: 46),
+          Point2D(x: 60, y: 84),
+          Point2D(x: 78, y: 121),
+          Point2D(x: 96, y: 162),
+          Point2D(x: 118, y: 204),
+          Point2D(x: 138, y: 164),
+          Point2D(x: 158, y: 124),
+          Point2D(x: 178, y: 82),
+          Point2D(x: 196, y: 48),
+          Point2D(x: 199, y: 54), // small lift-off hook
+        ],
+      ),
+    ];
+    final hookMatches = TraceGestureRecognizer.recognize(jitteryHookV, starters);
+    expect(hookMatches.first.trace.id, 'starter_clip_search');
+    expect(hookMatches.first.score, greaterThanOrEqualTo(0.75));
+
+    // 2. Counter-clockwise O (opposite direction of clockwise starter O) should still match Quick Web strongly
+    final ccwO = [
+      const TraceStroke(
+        points: [
+          Point2D(x: 120, y: 36),
+          Point2D(x: 74, y: 52),
+          Point2D(x: 40, y: 100),
+          Point2D(x: 46, y: 160),
+          Point2D(x: 100, y: 202),
+          Point2D(x: 164, y: 194),
+          Point2D(x: 202, y: 140),
+          Point2D(x: 192, y: 74),
+          Point2D(x: 124, y: 38),
+        ],
+      ),
+    ];
+    final ccwMatches = TraceGestureRecognizer.recognize(ccwO, starters);
+    expect(ccwMatches.first.trace.id, 'starter_browser');
+    expect(ccwMatches.first.score, greaterThanOrEqualTo(0.70));
+
+    // 3. Open 1-stroke lookalikes ("Z" vs "2") separated cleanly by trajectory hybrid
+    final zTrace = TraceItem(
+      id: 'letter_z',
+      name: 'Z',
+      colorValue: 0xFF2563EB,
+      iconCodePoint: 0,
+      createdAt: DateTime(2026),
+      action: const TraceAction(
+        type: TraceActionType.url,
+        target: 'https://example.com/z',
+        label: 'Z',
+      ),
+      samples: const [
+        [
+          TraceStroke(
+            points: [
+              Point2D(x: 40, y: 40),
+              Point2D(x: 200, y: 40),
+              Point2D(x: 40, y: 200),
+              Point2D(x: 200, y: 200),
+            ],
+          ),
+        ],
+      ],
+    );
+    final twoTrace = TraceItem(
+      id: 'digit_2',
+      name: '2',
+      colorValue: 0xFF0E7490,
+      iconCodePoint: 0,
+      createdAt: DateTime(2026),
+      action: const TraceAction(
+        type: TraceActionType.url,
+        target: 'https://example.com/2',
+        label: '2',
+      ),
+      samples: const [
+        [
+          TraceStroke(
+            points: [
+              Point2D(x: 44, y: 78),
+              Point2D(x: 90, y: 34),
+              Point2D(x: 168, y: 38),
+              Point2D(x: 194, y: 84),
+              Point2D(x: 124, y: 144),
+              Point2D(x: 42, y: 202),
+              Point2D(x: 202, y: 202),
+            ],
+          ),
+        ],
+      ],
+    );
+    final customLib = [zTrace, twoTrace];
+    final twoProbe = TraceGestureRecognizer.recognize(
+      const [
+        TraceStroke(
+          points: [
+            Point2D(x: 48, y: 82),
+            Point2D(x: 94, y: 38),
+            Point2D(x: 170, y: 42),
+            Point2D(x: 190, y: 88),
+            Point2D(x: 120, y: 148),
+            Point2D(x: 45, y: 200),
+            Point2D(x: 198, y: 200),
+          ],
+        ),
+      ],
+      customLib,
+    );
+    expect(twoProbe.first.trace.id, 'digit_2');
+    expect(twoProbe.first.score - twoProbe.last.score, greaterThan(0.08));
+
+    // 4. Top-2 ambiguity guard checks
+    final ambiguous = [
+      TraceMatch(trace: zTrace, score: 0.66),
+      TraceMatch(trace: twoTrace, score: 0.64),
+    ];
+    expect(TraceGestureRecognizer.isAmbiguousTopPair(ambiguous, 0.62), isTrue);
+
+    final clearGap = [
+      TraceMatch(trace: zTrace, score: 0.68),
+      TraceMatch(trace: twoTrace, score: 0.58),
+    ];
+    expect(TraceGestureRecognizer.isAmbiguousTopPair(clearGap, 0.62), isFalse);
+
+    final highConfidence = [
+      TraceMatch(trace: zTrace, score: 0.81),
+      TraceMatch(trace: twoTrace, score: 0.79),
+    ];
+    expect(TraceGestureRecognizer.isAmbiguousTopPair(highConfidence, 0.62), isFalse);
+  });
+
+  test('Recognizer rejects parallel lines against + while accepting sloppy intersecting +', () {
+    final starters = buildStarterTraces();
+
+    final parallelPairs = <String, List<TraceStroke>>{
+      'parallel_vertical': const [
+        TraceStroke(points: [Point2D(x: 70, y: 40), Point2D(x: 70, y: 210)]),
+        TraceStroke(points: [Point2D(x: 170, y: 42), Point2D(x: 170, y: 212)]),
+      ],
+      'parallel_horizontal': const [
+        TraceStroke(points: [Point2D(x: 40, y: 72), Point2D(x: 210, y: 74)]),
+        TraceStroke(points: [Point2D(x: 42, y: 170), Point2D(x: 212, y: 172)]),
+      ],
+      'parallel_diagonal': const [
+        TraceStroke(points: [Point2D(x: 40, y: 60), Point2D(x: 160, y: 200)]),
+        TraceStroke(points: [Point2D(x: 90, y: 40), Point2D(x: 210, y: 180)]),
+      ],
+    };
+
+    for (final entry in parallelPairs.entries) {
+      final matches = TraceGestureRecognizer.recognize(entry.value, starters);
+      final plusMatch = matches.firstWhere((m) => m.trace.id == 'starter_flow_focus');
+      expect(
+        plusMatch.score,
+        lessThan(0.55),
+        reason:
+            '${entry.key} scored ${(plusMatch.score * 100).toStringAsFixed(1)}% against Focus Flow (+)',
+      );
+      expect(
+        matches.first.score,
+        lessThan(0.59),
+        reason:
+            '${entry.key} falsely matched ${matches.first.trace.name} at ${(matches.first.score * 100).toStringAsFixed(1)}%',
+      );
+    }
+
+    // Sloppy ~72 deg crossing "+" slightly off-center should still clear >= 0.72
+    final sloppyPlus = const [
+      TraceStroke(points: [Point2D(x: 112, y: 36), Point2D(x: 136, y: 212)]),
+      TraceStroke(points: [Point2D(x: 34, y: 126), Point2D(x: 210, y: 102)]),
+    ];
+    final plusMatches = TraceGestureRecognizer.recognize(sloppyPlus, starters);
+    expect(plusMatches.first.trace.id, 'starter_flow_focus');
+    expect(plusMatches.first.score, greaterThanOrEqualTo(0.72));
+  });
+
   testWidgets('DrawPadScreen shows No match feedback when stroke falls below threshold', (
     tester,
   ) async {

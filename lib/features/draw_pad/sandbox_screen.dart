@@ -138,9 +138,9 @@ class _GestureSandboxScreenState extends ConsumerState<GestureSandboxScreen> {
     final statusLabel = _strokes.isEmpty
         ? 'Draw any shape below — nothing will launch'
         : hasMatch
-            ? 'Match · ${top.trace.name} (${(top.score * 100).round()}%)'
+            ? 'Match · ${top.trace.name} · ${(top.score * 100).round()}%'
             : hasCloseHint
-                ? 'No match · Closest: ${top.trace.name} (${(top.score * 100).round()}%)'
+                ? 'Closest: ${top.trace.name} · ${(top.score * 100).round()}%'
                 : 'No match yet';
 
     return Scaffold(
@@ -226,10 +226,10 @@ class _GestureSandboxScreenState extends ConsumerState<GestureSandboxScreen> {
                   Expanded(
                     child: Text(
                       statusLabel,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: statusColor,
                       ),
