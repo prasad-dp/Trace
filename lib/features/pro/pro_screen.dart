@@ -97,6 +97,13 @@ class _ProScreenState extends ConsumerState<ProScreen> {
     final billing = ref.watch(billingServiceProvider);
     final products = ref.watch(billingProductsProvider);
     final tc = context.traceColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cobaltInk =
+        isDark ? const Color(0xFF60A5FA) : TraceTheme.brandCobalt;
+    final cobaltSoftBg =
+        isDark ? const Color(0xFF162038) : const Color(0xFFEEF3FD);
+    final cobaltSoftBorder =
+        isDark ? const Color(0xFF2B4684) : const Color(0xFFB6CAF5);
 
     return Scaffold(
       backgroundColor: tc.bg,
@@ -134,17 +141,74 @@ class _ProScreenState extends ConsumerState<ProScreen> {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           children: [
-            // Editorial Header
+            // Standout Hero Header
             const SizedBox(height: 8),
-            const Text(
-              'Trace Pro',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: TraceTheme.proGradient,
+                    ),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: TraceTheme.brandCobalt.withValues(alpha: 0.30),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: TraceTheme.proButtonInk,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Flexible(
+                  child: Text(
+                    'Trace Pro',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: TraceTheme.proGradient,
+                    ),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: const Text(
+                    'PRO',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                      color: TraceTheme.proButtonInk,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               isPro
                   ? 'You have unlocked unlimited gestures, Flows, stroke styles, and JSON backups.'
@@ -212,7 +276,9 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                     children: [
                       _FeatureRow(
                         icon: Icons.all_inclusive_rounded,
-                        iconColor: tc.textPrimary,
+                        iconColor: cobaltInk,
+                        bgColor: cobaltSoftBg,
+                        borderColor: cobaltSoftBorder,
                         title: 'Unlimited Traces',
                         subtitle:
                             'Save as many custom gestures as you want (Free tier includes 8).',
@@ -220,7 +286,9 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                       const Divider(height: 20),
                       _FeatureRow(
                         icon: Icons.account_tree_rounded,
-                        iconColor: tc.textPrimary,
+                        iconColor: cobaltInk,
+                        bgColor: cobaltSoftBg,
+                        borderColor: cobaltSoftBorder,
                         title: 'Multi-Step Flow Traces',
                         subtitle:
                             'Chain multiple apps, URLs, and system actions into a single gesture.',
@@ -228,7 +296,9 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                       const Divider(height: 20),
                       _FeatureRow(
                         icon: Icons.brush_rounded,
-                        iconColor: tc.textPrimary,
+                        iconColor: cobaltInk,
+                        bgColor: cobaltSoftBg,
+                        borderColor: cobaltSoftBorder,
                         title: 'Prism Rainbow & Calligraphic Styles',
                         subtitle:
                             'Expressive pro stroke renderers beyond Soft Ink and Duo Core.',
@@ -236,7 +306,9 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                       const Divider(height: 20),
                       _FeatureRow(
                         icon: Icons.backup_rounded,
-                        iconColor: tc.textPrimary,
+                        iconColor: cobaltInk,
+                        bgColor: cobaltSoftBg,
+                        borderColor: cobaltSoftBorder,
                         title: 'JSON Backup & Restore',
                         subtitle:
                             'Export and restore your entire Trace library and Studio settings.',
@@ -252,15 +324,15 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: tc.surfaceElevated,
+                  color: cobaltSoftBg,
                   borderRadius: BorderRadius.circular(TraceTheme.cardRadius),
-                  border: Border.all(color: tc.border),
+                  border: Border.all(color: cobaltSoftBorder, width: 1.2),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       Icons.local_offer_rounded,
-                      color: tc.textSecondary,
+                      color: cobaltInk,
                       size: TraceTheme.iconMd,
                     ),
                     const SizedBox(width: 12),
@@ -277,28 +349,27 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                 'LAUNCH OFFER',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   letterSpacing: 0.4,
-                                  color: tc.textPrimary,
+                                  color: cobaltInk,
                                 ),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 7,
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: tc.surface,
+                                  color: tc.success,
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: tc.border),
                                 ),
                                 child: Text(
                                   'SAVE UP TO 75%',
                                   style: TraceTheme.tabular(
-                                    TextStyle(
+                                    const TextStyle(
                                       fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: tc.textSecondary,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ),
@@ -310,7 +381,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                             'Zero ads, zero tracking. Support indie development with a one-time or flexible plan.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: tc.textSecondary,
+                              color: tc.textPrimary.withValues(alpha: 0.78),
                             ),
                           ),
                         ],
@@ -355,12 +426,27 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: tc.surface,
+                        color: isSelected ? cobaltSoftBg : tc.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isSelected ? tc.accent : tc.border,
-                          width: isSelected ? 1.8 : 1.0,
+                          color: isSelected
+                              ? (isDark
+                                  ? const Color(0xFF3B82F6)
+                                  : TraceTheme.brandCobalt)
+                              : tc.border,
+                          width: isSelected ? 2.0 : 1.0,
                         ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: TraceTheme.brandCobalt.withValues(
+                                    alpha: isDark ? 0.24 : 0.14,
+                                  ),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ]
+                            : null,
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
@@ -369,7 +455,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                             isSelected
                                 ? Icons.radio_button_checked_rounded
                                 : Icons.radio_button_unchecked_rounded,
-                            color: isSelected ? tc.accent : tc.textMuted,
+                            color: isSelected ? cobaltInk : tc.textMuted,
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -396,18 +482,18 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: tc.proGoldBg,
+                                          gradient: const LinearGradient(
+                                            colors: TraceTheme.proGradient,
+                                          ),
                                           borderRadius:
                                               BorderRadius.circular(6),
-                                          border: Border.all(
-                                              color: tc.proGoldBorder),
                                         ),
-                                        child: Text(
+                                        child: const Text(
                                           'BEST VALUE',
                                           style: TextStyle(
                                             fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: tc.proGold,
+                                            fontWeight: FontWeight.w900,
+                                            color: TraceTheme.proButtonInk,
                                           ),
                                         ),
                                       ),
@@ -430,7 +516,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                       color: isSelected
-                                          ? tc.proGold
+                                          ? cobaltInk
                                           : tc.success,
                                     ),
                                   ),
@@ -503,87 +589,82 @@ class _ProScreenState extends ConsumerState<ProScreen> {
               }),
               const SizedBox(height: 12),
 
-              if (!kDebugMode && !billing.hasLiveProducts && !_isLoadingProducts)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+              // Standout Pro Upgrade CTA Button
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: TraceTheme.proGradient,
                   ),
-                  decoration: BoxDecoration(
-                    color: tc.surfaceElevated,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: tc.border),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF93C5FD)
+                        : const Color(0xFF1D4ED8),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.storefront_rounded,
-                        size: 18,
-                        color: tc.textSecondary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          billing.lastLoadIssue ??
-                              'Showing estimated prices. Install via Google Play to complete purchase.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: tc.textSecondary,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          unawaited(billing.refresh());
-                        },
-                        child: const Text('Retry'),
-                      ),
-                    ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: TraceTheme.brandCobalt.withValues(alpha: 0.34),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: _isPurchasing
+                        ? null
+                        : () async {
+                            HapticFeedback.lightImpact();
+                            setState(() => _isPurchasing = true);
+                            final selected = products.firstWhere(
+                              (p) => p.id == _selectedProductId,
+                              orElse: () => products.first,
+                            );
+                            final started = await billing.purchase(selected);
+                            if (!started && mounted) {
+                              setState(() => _isPurchasing = false);
+                            }
+                          },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      alignment: Alignment.center,
+                      child: _isPurchasing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: TraceTheme.proButtonInk,
+                              ),
+                            )
+                          : const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.workspace_premium_rounded,
+                                  size: 20,
+                                  color: TraceTheme.proButtonInk,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Unlock Trace Pro',
+                                  style: TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
+                                    color: TraceTheme.proButtonInk,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
                   ),
                 ),
-
-              // Upgrade Button
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: tc.accent,
-                  foregroundColor: tc.onAccent,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: _isPurchasing
-                    ? null
-                    : () async {
-                        HapticFeedback.lightImpact();
-                        setState(() => _isPurchasing = true);
-                        final selected = products.firstWhere(
-                          (p) => p.id == _selectedProductId,
-                          orElse: () => products.first,
-                        );
-                        final started = await billing.purchase(selected);
-                        if (!started && mounted) {
-                          setState(() => _isPurchasing = false);
-                        }
-                      },
-                child: _isPurchasing
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: tc.onAccent,
-                        ),
-                      )
-                    : const Text(
-                        'Unlock Trace Pro',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
               ),
               const SizedBox(height: 12),
 
@@ -611,12 +692,16 @@ class _FeatureRow extends StatelessWidget {
   const _FeatureRow({
     required this.icon,
     required this.iconColor,
+    required this.bgColor,
+    required this.borderColor,
     required this.title,
     required this.subtitle,
   });
 
   final IconData icon;
   final Color iconColor;
+  final Color bgColor;
+  final Color borderColor;
   final String title;
   final String subtitle;
 
@@ -627,7 +712,12 @@ class _FeatureRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TraceIconBox(icon: icon, color: iconColor),
+        TraceIconBox(
+          icon: icon,
+          color: iconColor,
+          bgColor: bgColor,
+          borderColor: borderColor,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

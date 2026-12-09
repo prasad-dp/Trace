@@ -51,12 +51,12 @@ class TraceSemanticColors extends ThemeExtension<TraceSemanticColors> {
   static const TraceSemanticColors dark = TraceSemanticColors(
     bg: Color(0xFF0E0E0D),
     surface: Color(0xFF171715),
-    surfaceElevated: Color(0xFF22221F),
-    border: Color(0xFF2C2C28),
-    borderStrong: Color(0xFF3E3D37),
+    surfaceElevated: Color(0xFF232320),
+    border: Color(0xFF363631),
+    borderStrong: Color(0xFF52514A),
     textPrimary: Color(0xFFF3F2ED),
-    textSecondary: Color(0xFFA29F96),
-    textMuted: Color(0xFF726F67),
+    textSecondary: Color(0xFFABA89F),
+    textMuted: Color(0xFF7B7870),
     accent: Color(0xFFEBE9E2),
     onAccent: Color(0xFF141413),
     accentSoft: Color(0xFF282824),
@@ -74,20 +74,20 @@ class TraceSemanticColors extends ThemeExtension<TraceSemanticColors> {
   static const TraceSemanticColors light = TraceSemanticColors(
     bg: Color(0xFFF4F3EE),
     surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFEAE8E1),
-    border: Color(0xFFE0DDD4),
-    borderStrong: Color(0xFFC5C1B5),
+    surfaceElevated: Color(0xFFE7E4DC),
+    border: Color(0xFFD9D5CA),
+    borderStrong: Color(0xFFBBB6A8),
     textPrimary: Color(0xFF161614),
-    textSecondary: Color(0xFF57554E),
-    textMuted: Color(0xFF827F76),
+    textSecondary: Color(0xFF525049),
+    textMuted: Color(0xFF7B786F),
     accent: Color(0xFF161614),
     onAccent: Color(0xFFFFFFFF),
     accentSoft: Color(0xFFE5E2DA),
     onAccentSoft: Color(0xFF161614),
     proGold: Color(0xFF7A5318),
     onProGold: Color(0xFFFFFFFF),
-    proGoldBg: Color(0xFFF3ECE0),
-    proGoldBorder: Color(0xFFD6C3A1),
+    proGoldBg: Color(0xFFFEF3C7),
+    proGoldBorder: Color(0xFFF59E0B),
     success: Color(0xFF1E6E42),
     successBg: Color(0xFFE6F2EB),
     successBorder: Color(0xFFA7D3BA),
@@ -187,6 +187,14 @@ class TraceTheme {
 
   static const double cardRadius = 14.0;
   static const double innerRadius = 10.0;
+
+  // Signature Sapphire-Cobalt gradient matching the Trace brand mark for Pro CTAs.
+  static const List<Color> proGradient = [
+    Color(0xFF3B82F6),
+    brandCobalt,
+    Color(0xFF1D4ED8),
+  ];
+  static const Color proButtonInk = Colors.white;
 
   // Canonical icon scale across toolbars, buttons, list rows, and badges.
   static const double iconSm = 16.0;
@@ -511,11 +519,11 @@ class TraceTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return tc.onAccent;
-          return tc.textSecondary;
+          return isDark ? const Color(0xFF9F9C93) : tc.textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return tc.accent;
-          return tc.surfaceElevated;
+          return isDark ? const Color(0xFF282824) : tc.surfaceElevated;
         }),
         trackOutlineColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return tc.accent;

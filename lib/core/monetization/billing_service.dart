@@ -292,9 +292,11 @@ class BillingService {
         await setProStatus(true);
         return true;
       }
-      final reason = _lastLoadIssue ??
-          'Google Play Store unavailable. Install from Google Play Internal Testing to purchase.';
-      _emitEvent(BillingEventType.error, reason);
+      debugPrint('[BillingService] Purchase blocked: $_lastLoadIssue');
+      _emitEvent(
+        BillingEventType.error,
+        'Google Play Store is unavailable right now. Please try again.',
+      );
       return false;
     }
 

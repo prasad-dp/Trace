@@ -170,98 +170,164 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           // Upgrade to Pro / Trace Pro Status Card
-          Card(
-            child: InkWell(
+          Container(
+            decoration: BoxDecoration(
+              gradient: isPro
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: Theme.of(context).brightness == Brightness.dark
+                          ? const [Color(0xFF161F33), Color(0xFF111521)]
+                          : const [Color(0xFFF3F6FD), Color(0xFFE5EDFC)],
+                    ),
+              color: isPro ? tc.surface : null,
               borderRadius: BorderRadius.circular(TraceTheme.cardRadius),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ProScreen(),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: isPro ? tc.successBg : tc.surfaceElevated,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isPro ? tc.successBorder : tc.border,
+              border: Border.all(
+                color: isPro
+                    ? tc.successBorder
+                    : (Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF2E4B8E)
+                        : const Color(0xFF93B4F5)),
+                width: isPro ? 1.0 : 1.4,
+              ),
+              boxShadow: isPro
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: TraceTheme.brandCobalt.withValues(
+                          alpha: Theme.of(context).brightness == Brightness.dark
+                              ? 0.22
+                              : 0.16,
+                        ),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(TraceTheme.cardRadius),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProScreen(),
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          gradient: isPro
+                              ? null
+                              : const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: TraceTheme.proGradient,
+                                ),
+                          color: isPro ? tc.successBg : null,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: isPro
+                                ? tc.successBorder
+                                : Colors.white.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Icon(
+                          isPro
+                              ? Icons.verified_rounded
+                              : Icons.workspace_premium_rounded,
+                          color:
+                              isPro ? tc.success : TraceTheme.proButtonInk,
+                          size: 21,
                         ),
                       ),
-                      child: Icon(
-                        isPro
-                            ? Icons.verified_rounded
-                            : Icons.workspace_premium_rounded,
-                        color: isPro ? tc.success : tc.textPrimary,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                isPro
-                                    ? 'Trace Pro Active'
-                                    : 'Upgrade to Trace Pro',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    isPro
+                                        ? 'Trace Pro Active'
+                                        : 'Upgrade to Trace Pro',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                              if (isPro) ...[
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1.5,
+                                    horizontal: 7,
+                                    vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: tc.successBg,
+                                    gradient: isPro
+                                        ? null
+                                        : const LinearGradient(
+                                            colors: TraceTheme.proGradient,
+                                          ),
+                                    color: isPro ? tc.successBg : null,
                                     borderRadius: BorderRadius.circular(6),
-                                    border:
-                                        Border.all(color: tc.successBorder),
+                                    border: Border.all(
+                                      color: isPro
+                                          ? tc.successBorder
+                                          : const Color(0xFF1D4ED8),
+                                    ),
                                   ),
                                   child: Text(
                                     'PRO',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
-                                      color: tc.success,
+                                      letterSpacing: 0.4,
+                                      color: isPro
+                                          ? tc.success
+                                          : TraceTheme.proButtonInk,
                                     ),
                                   ),
                                 ),
                               ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isPro
-                                ? 'Unlimited Traces, Flow Traces, all stroke styles & JSON Backup unlocked'
-                                : 'Unlock unlimited Traces, Flow Traces, Prism & Calligraphic styles',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: tc.textSecondary,
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 3),
+                            Text(
+                              isPro
+                                  ? 'Unlimited Traces, Flow Traces, all stroke styles & JSON Backup unlocked'
+                                  : 'Unlock unlimited Traces, Flow Traces, Prism & Calligraphic styles',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: isPro
+                                    ? tc.textSecondary
+                                    : tc.textPrimary.withValues(alpha: 0.80),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: TraceTheme.iconChevron,
-                      color: tc.textMuted,
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: TraceTheme.iconChevron,
+                        color: isPro
+                            ? tc.textMuted
+                            : (Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF60A5FA)
+                                : TraceTheme.brandCobalt),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

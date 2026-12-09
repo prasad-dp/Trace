@@ -215,16 +215,21 @@ class TraceOverlayService : Service() {
 
         val logoBadge = FrameLayout(this).apply {
             background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#FF242421"), Color.parseColor("#FF111110"))
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.parseColor("#FF3B82F6"),
+                    Color.parseColor("#FF2563EB"),
+                    Color.parseColor("#FF0D1942")
+                )
             ).apply {
                 cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), Color.parseColor("#2EFFFFFF"))
+                setStroke(dp(1), Color.parseColor("#38FFFFFF"))
             }
             elevation = 4f * density
             addView(
                 ImageView(this@TraceOverlayService).apply {
                     setImageResource(R.drawable.ic_trace_glyph)
+                    setColorFilter(Color.WHITE)
                     contentDescription = "Trace"
                 },
                 FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)

@@ -434,29 +434,52 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4.5,
+                                  horizontal: 10,
+                                  vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: tc.surfaceElevated,
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: TraceTheme.proGradient,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: tc.border),
+                                  border: Border.all(
+                                    color: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? const Color(0xFF93C5FD)
+                                        : const Color(0xFF1D4ED8),
+                                    width: 1,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: TraceTheme.brandCobalt.withValues(
+                                        alpha: Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? 0.36
+                                            : 0.28,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                                 ),
-                                child: Row(
+                                child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       Icons.workspace_premium_rounded,
-                                      size: 13,
-                                      color: tc.textSecondary,
+                                      size: 13.5,
+                                      color: TraceTheme.proButtonInk,
                                     ),
-                                    const SizedBox(width: 4),
+                                    SizedBox(width: 4),
                                     Text(
                                       'Go Pro',
                                       style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: tc.textSecondary,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.1,
+                                        color: TraceTheme.proButtonInk,
                                       ),
                                     ),
                                   ],
@@ -606,12 +629,12 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
                 context,
                 color: tc.surface,
                 radius: 18,
-                borderWidth: 1.25,
+                borderWidth: 1.5,
                 borderColor: (_topMatch != null &&
                         _topMatch!.score >= settings.confidenceThreshold &&
                         _strokes.isNotEmpty)
-                    ? matchColor.withValues(alpha: 0.72)
-                    : null,
+                    ? matchColor.withValues(alpha: 0.80)
+                    : tc.borderStrong,
                 prominent: true,
               ),
               child: ClipRRect(

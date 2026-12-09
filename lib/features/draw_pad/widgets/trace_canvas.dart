@@ -150,21 +150,21 @@ class _TraceGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final dotPaint = Paint()
-      ..color = (isDark ? const Color(0xFFA29F96) : const Color(0xFF57554E))
-          .withValues(alpha: isDark ? 0.08 : 0.13)
+      ..color = (isDark ? const Color(0xFFABA89F) : const Color(0xFF525049))
+          .withValues(alpha: isDark ? 0.14 : 0.16)
       ..strokeWidth = 1;
     const step = 34.0;
     for (var x = step; x < size.width; x += step) {
       for (var y = step; y < size.height; y += step) {
-        canvas.drawCircle(Offset(x, y), 0.9, dotPaint);
+        canvas.drawCircle(Offset(x, y), 0.95, dotPaint);
       }
     }
 
-    // Minimal hairline corner ticks.
+    // Crisp hairline corner registration ticks.
     final cornerPaint = Paint()
-      ..color = (isDark ? const Color(0xFFA29F96) : const Color(0xFF57554E))
-          .withValues(alpha: isDark ? 0.14 : 0.18)
-      ..strokeWidth = 1.0
+      ..color = (isDark ? const Color(0xFFABA89F) : const Color(0xFF525049))
+          .withValues(alpha: isDark ? 0.30 : 0.24)
+      ..strokeWidth = 1.25
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     const inset = 16.0;

@@ -5,8 +5,8 @@
     android:layout_height="match_parent">
 
     <FrameLayout
-        android:layout_width="52dp"
-        android:layout_height="52dp"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
         android:layout_gravity="center"
         android:background="@drawable/trace_widget_circle_bg"
         android:padding="10dp">
@@ -16,6 +16,6 @@
             android:layout_height="28dp"
             android:layout_gravity="center"
             android:contentDescription="@string/widget_draw_desc"
-            android:src="@drawable/ic_trace_glyph" />
+            android:src="@drawable/ic_trace_glyph_white" />
     </FrameLayout>
 </FrameLayout>

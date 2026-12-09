@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/trace_providers.dart';
 import '../../../core/services/native_bridge.dart';
+import '../../../core/theme/trace_brand_mark.dart';
 import '../../../core/theme/trace_theme.dart';
 
 /// Home-screen widget showcase & one-tap pinning controls inside Studio.
@@ -214,9 +215,21 @@ class _WidgetPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const surfaceDark = Color(0xFF171715);
-    const borderHairline = Color(0xFF3E3D37);
-    const inkLight = Color(0xFFF3F2ED);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardSurface = isDark
+        ? const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF262D3E), Color(0xFF1A202E)],
+          )
+        : const LinearGradient(
+            colors: [Color(0xFFFFFFFF), Color(0xFFF6F8FC)],
+          );
+    final cardBorder =
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF93C5FD);
+    final titleColor = isDark ? Colors.white : const Color(0xFF111318);
+    final subtitleColor =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     switch (kind) {
       case TraceWidgetKind.circular:
@@ -224,38 +237,47 @@ class _WidgetPreview extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: surfaceDark,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF3B82F6),
+                Color(0xFF2563EB),
+                Color(0xFF0D1942),
+              ],
+            ),
             shape: BoxShape.circle,
-            border: Border.all(color: borderHairline, width: 1.2),
+            border: Border.all(
+              color: const Color(0xFF93C5FD),
+              width: 1.5,
+            ),
           ),
-          child: const Icon(
-            Icons.gesture_rounded,
-            size: 20,
-            color: inkLight,
+          child: const Center(
+            child: TraceBrandMark(size: 38),
           ),
         );
 
       case TraceWidgetKind.rounded:
         return Container(
-          width: 96,
+          width: 100,
           height: 38,
           decoration: BoxDecoration(
-            color: surfaceDark,
+            gradient: cardSurface,
             borderRadius: BorderRadius.circular(19),
-            border: Border.all(color: borderHairline, width: 1.2),
+            border: Border.all(color: cardBorder, width: 1.4),
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.gesture_rounded, size: 16, color: inkLight),
-              SizedBox(width: 5),
+              const TraceBrandMark(size: 20),
+              const SizedBox(width: 6),
               Text(
-                'TRACE',
+                'Trace',
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                  color: inkLight,
+                  letterSpacing: 0.2,
+                  color: titleColor,
                 ),
               ),
             ],
@@ -265,28 +287,42 @@ class _WidgetPreview extends StatelessWidget {
       case TraceWidgetKind.wide:
         return Container(
           width: double.infinity,
-          height: 40,
+          height: 42,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: surfaceDark,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderHairline, width: 1.2),
+            gradient: cardSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cardBorder, width: 1.4),
           ),
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
             children: [
-              Icon(Icons.gesture_rounded, size: 16, color: inkLight),
-              SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'Tap to draw a Trace & launch',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: inkLight,
-                  ),
+              const TraceBrandMark(size: 24),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Trace',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                        color: titleColor,
+                      ),
+                    ),
+                    Text(
+                      'Tap to draw a Trace & launch',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        height: 1.15,
+                        color: subtitleColor,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

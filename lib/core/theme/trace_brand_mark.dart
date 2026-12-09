@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'trace_theme.dart';
 
-/// Sculpted Matte Graphite keycap emblem with raised Ivory "T" gesture & Cobalt spark.
+/// Signature sculpted "T" kinetic gesture monogram inside a sapphire-cobalt squircle.
 class TraceBrandMark extends StatelessWidget {
   const TraceBrandMark({
     super.key,
@@ -17,42 +17,39 @@ class TraceBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spark = accentOverride ?? TraceTheme.brandCobalt;
-    final topSurface = accentOverride != null
-        ? Color.lerp(const Color(0xFF232320), accentOverride, 0.22)!
-        : const Color(0xFF242421);
-    final bottomSurface = accentOverride != null
-        ? Color.lerp(const Color(0xFF121210), accentOverride, 0.14)!
-        : const Color(0xFF111110);
+    final base = accentOverride ?? const Color(0xFF2563EB);
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [topSurface, bottomSurface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(base, const Color(0xFF60A5FA), 0.18)!,
+            base,
+            Color.lerp(base, const Color(0xFF0A1438), 0.56)!,
+          ],
         ),
         borderRadius: BorderRadius.circular(size * 0.28),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.16),
+          color: Colors.white.withValues(alpha: 0.22),
           width: (size * 0.032).clamp(0.8, 1.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(
-              alpha: Theme.of(context).brightness == Brightness.dark ? 0.35 : 0.22,
+            color: base.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark ? 0.28 : 0.24,
             ),
-            blurRadius: size * 0.26,
-            offset: Offset(0, size * 0.11),
+            blurRadius: size * 0.32,
+            offset: Offset(0, size * 0.10),
           ),
         ],
       ),
       child: CustomPaint(
-        painter: _TraceMarkPainter(
-          strokeColor: const Color(0xFFF3F2ED),
-          sparkColor: spark,
+        painter: const _TraceMarkPainter(
+          strokeColor: Colors.white,
         ),
       ),
     );
@@ -127,8 +124,7 @@ class TraceCanvasEmblem extends StatelessWidget {
       height: size,
       child: CustomPaint(
         painter: _CanvasEmblemPainter(
-          ink: color ?? tc.textPrimary,
-          spark: TraceTheme.brandCobalt,
+          ink: color ?? TraceTheme.brandCobalt,
           rule: tc.borderStrong,
         ),
       ),
@@ -137,39 +133,27 @@ class TraceCanvasEmblem extends StatelessWidget {
 }
 
 class _TraceMarkPainter extends CustomPainter {
-  const _TraceMarkPainter({
-    required this.strokeColor,
-    required this.sparkColor,
-  });
-
+  const _TraceMarkPainter({required this.strokeColor});
   final Color strokeColor;
-  final Color sparkColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final strokeW = (w * 0.135).clamp(2.3, 7.5);
+    final strokeW = (w * 0.125).clamp(2.2, 7.0);
 
-    final topBar = Path()
-      ..moveTo(w * 0.24, h * 0.34)
-      ..cubicTo(w * 0.39, h * 0.28, w * 0.58, h * 0.28, w * 0.76, h * 0.32);
-    final stem = Path()
-      ..moveTo(w * 0.49, h * 0.30)
-      ..cubicTo(w * 0.47, h * 0.50, w * 0.46, h * 0.65, w * 0.61, h * 0.73);
-
-    // Subtle 2.5D keycap emboss shadow directly under the Ivory "T" glyph
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.42)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.save();
-    canvas.translate(0, (h * 0.032).clamp(0.7, 2.2));
-    canvas.drawPath(topBar, shadowPaint);
-    canvas.drawPath(stem, shadowPaint);
-    canvas.restore();
+    // Subtle kinetic motion trail on the lower-left
+    final trail = Path()
+      ..moveTo(w * 0.25, h * 0.56)
+      ..quadraticBezierTo(w * 0.30, h * 0.72, w * 0.43, h * 0.76);
+    canvas.drawPath(
+      trail,
+      Paint()
+        ..color = strokeColor.withValues(alpha: 0.34)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW * 0.58
+        ..strokeCap = StrokeCap.round,
+    );
 
     final mainPaint = Paint()
       ..color = strokeColor
@@ -178,27 +162,29 @@ class _TraceMarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
+    // Sweeping horizontal "T" top gesture arch
+    final topBar = Path()
+      ..moveTo(w * 0.23, h * 0.34)
+      ..cubicTo(w * 0.38, h * 0.27, w * 0.58, h * 0.27, w * 0.76, h * 0.31);
     canvas.drawPath(topBar, mainPaint);
+
+    // Fluid vertical "T" stem curving into a launch flick
+    final stem = Path()
+      ..moveTo(w * 0.49, h * 0.29)
+      ..cubicTo(w * 0.47, h * 0.49, w * 0.46, h * 0.65, w * 0.62, h * 0.73);
     canvas.drawPath(stem, mainPaint);
 
-    // Sculpted Cobalt launch-spark node
-    final sparkCenter = Offset(w * 0.74, h * 0.63);
+    // Crisp floating launch-spark node
     canvas.drawCircle(
-      sparkCenter.translate(0, (h * 0.025).clamp(0.5, 1.8)),
-      strokeW * 0.54,
-      Paint()..color = Colors.black.withValues(alpha: 0.38),
-    );
-    canvas.drawCircle(
-      sparkCenter,
-      strokeW * 0.54,
-      Paint()..color = sparkColor,
+      Offset(w * 0.74, h * 0.62),
+      strokeW * 0.52,
+      Paint()..color = strokeColor,
     );
   }
 
   @override
   bool shouldRepaint(covariant _TraceMarkPainter oldDelegate) =>
-      oldDelegate.strokeColor != strokeColor ||
-      oldDelegate.sparkColor != sparkColor;
+      oldDelegate.strokeColor != strokeColor;
 }
 
 class _TraceWordmarkPainter extends CustomPainter {
@@ -299,12 +285,10 @@ class _TraceWordmarkPainter extends CustomPainter {
 class _CanvasEmblemPainter extends CustomPainter {
   const _CanvasEmblemPainter({
     required this.ink,
-    required this.spark,
     required this.rule,
   });
 
   final Color ink;
-  final Color spark;
   final Color rule;
 
   @override
@@ -318,24 +302,37 @@ class _CanvasEmblemPainter extends CustomPainter {
       center,
       w * 0.42,
       Paint()
-        ..color = rule.withValues(alpha: 0.38)
+        ..color = rule.withValues(alpha: 0.42)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
+        ..strokeWidth = 1.2,
     );
 
     // Crosshair reticle ticks
     final tickPaint = Paint()
-      ..color = rule.withValues(alpha: 0.48)
-      ..strokeWidth = 1.1
+      ..color = rule.withValues(alpha: 0.52)
+      ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(center.dx, 2), Offset(center.dx, 8), tickPaint);
     canvas.drawLine(Offset(center.dx, h - 8), Offset(center.dx, h - 2), tickPaint);
     canvas.drawLine(Offset(2, center.dy), Offset(8, center.dy), tickPaint);
     canvas.drawLine(Offset(w - 8, center.dy), Offset(w - 2, center.dy), tickPaint);
 
+    // Soft trail arc matching TraceBrandMark
+    final trail = Path()
+      ..moveTo(w * 0.28, h * 0.55)
+      ..quadraticBezierTo(w * 0.33, h * 0.69, w * 0.43, h * 0.72);
+    canvas.drawPath(
+      trail,
+      Paint()
+        ..color = ink.withValues(alpha: 0.28)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round,
+    );
+
     // Sculpted "T" gesture curve
     final glyphPaint = Paint()
-      ..color = ink.withValues(alpha: 0.78)
+      ..color = ink.withValues(alpha: 0.85)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
@@ -348,19 +345,17 @@ class _CanvasEmblemPainter extends CustomPainter {
 
     final stem = Path()
       ..moveTo(w * 0.49, h * 0.33)
-      ..cubicTo(w * 0.48, h * 0.50, w * 0.47, h * 0.63, w * 0.60, h * 0.70);
+      ..cubicTo(w * 0.48, h * 0.50, w * 0.47, h * 0.63, w * 0.61, h * 0.70);
     canvas.drawPath(stem, glyphPaint);
 
     canvas.drawCircle(
-      Offset(w * 0.72, h * 0.61),
-      3.3,
-      Paint()..color = spark,
+      Offset(w * 0.72, h * 0.60),
+      3.2,
+      Paint()..color = ink,
     );
   }
 
   @override
   bool shouldRepaint(covariant _CanvasEmblemPainter oldDelegate) =>
-      oldDelegate.ink != ink ||
-      oldDelegate.spark != spark ||
-      oldDelegate.rule != rule;
+      oldDelegate.ink != ink || oldDelegate.rule != rule;
 }
