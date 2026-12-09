@@ -251,8 +251,45 @@ internal object TraceActionRunner {
                 val target = if (action.target.contains("://")) action.target else "https://${action.target}"
                 if (openUri(context, target)) "Triggered shortcut" else "Could not trigger shortcut"
             }
+            "tasker" -> runTaskerTask(context, action.target).second
             "systemAction" -> runSystemAction(context, action.systemAction ?: action.target)
             else -> "Unsupported action"
+        }
+    }
+
+    fun runTaskerTask(context: Context, taskName: String?): Pair<Boolean, String> {
+        val trimmed = taskName?.trim().orEmpty()
+        if (trimmed.isEmpty()) return false to "Enter a Tasker task name"
+
+        val pm = context.packageManager
+        val taskerPkg = listOf(
+            "net.dinglisch.android.taskerm",
+            "net.dinglisch.android.tasker"
+        ).firstOrNull { pkg ->
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(pkg, 0)
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        } ?: return false to "Tasker app is not installed on this device"
+
+        return try {
+            val intent = Intent("net.dinglisch.android.tasker.ACTION_TASK").apply {
+                setPackage(taskerPkg)
+                putExtra("version_number", "1.2")
+                putExtra("task_name", trimmed)
+                putExtra("task_priority", 10)
+            }
+            context.sendBroadcast(intent)
+            true to "Triggered Tasker: $trimmed"
+        } catch (e: Exception) {
+            false to (e.message ?: "Could not trigger Tasker task")
         }
     }
 

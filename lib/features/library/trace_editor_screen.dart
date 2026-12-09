@@ -342,6 +342,11 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
           target: target,
           label: _selectedAppLabel.isNotEmpty ? _selectedAppLabel : name,
         ),
+      TraceActionType.tasker => TraceAction(
+          type: TraceActionType.tasker,
+          target: target,
+          label: 'Tasker: $target',
+        ),
       _ => TraceAction(
           type: _actionType,
           target: target,
@@ -513,6 +518,7 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
               DropdownMenuItem(value: TraceActionType.email, child: Text('Quick Email')),
               DropdownMenuItem(value: TraceActionType.clipboardSearch, child: Text('Search Clipboard')),
               DropdownMenuItem(value: TraceActionType.shortcut, child: Text('iOS Shortcut / URI')),
+              DropdownMenuItem(value: TraceActionType.tasker, child: Text('Tasker Task (Android)')),
             ],
             onChanged: (v) {
               if (v != null) setState(() => _actionType = v);
@@ -583,12 +589,14 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
                   TraceActionType.phoneCall || TraceActionType.sms => 'Phone Number',
                   TraceActionType.email => 'Email Address',
                   TraceActionType.clipboardSearch => 'Search Base URL (optional)',
+                  TraceActionType.tasker => 'Tasker Task Name',
                   _ => 'URL or Shortcut Name',
                 },
                 hintText: switch (_actionType) {
                   TraceActionType.clipboardSearch =>
                     'Default: https://www.google.com/search?q=',
                   TraceActionType.url => 'https://example.com',
+                  TraceActionType.tasker => 'e.g. Morning Mode',
                   _ => null,
                 },
               ),

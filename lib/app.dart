@@ -21,12 +21,20 @@ class TraceApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final useDynamic =
+        ref.watch(settingsProvider.select((s) => s.useDynamicColor));
+    final dynamicPalette =
+        useDynamic ? ref.watch(dynamicWallpaperPaletteProvider) : null;
 
     return MaterialApp(
       title: 'Trace',
       debugShowCheckedModeBanner: false,
-      theme: _lightTheme,
-      darkTheme: _darkTheme,
+      theme: dynamicPalette == null
+          ? _lightTheme
+          : TraceTheme.light(dynamicPalette: dynamicPalette),
+      darkTheme: dynamicPalette == null
+          ? _darkTheme
+          : TraceTheme.dark(dynamicPalette: dynamicPalette),
       themeMode: switch (mode) {
         TraceThemeMode.system => ThemeMode.system,
         TraceThemeMode.light => ThemeMode.light,
@@ -68,6 +76,8 @@ class _TraceShellState extends ConsumerState<_TraceShell>
     if (state == AppLifecycleState.resumed) {
       _checkPendingRoute();
       ref.read(overlayConfigProvider.notifier).refresh();
+      ref.read(dynamicWallpaperPaletteProvider.notifier).refresh();
+      ref.read(isProProvider.notifier).checkTrialExpiration();
     }
   }
 

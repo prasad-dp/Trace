@@ -115,6 +115,11 @@ class MainActivity : FlutterActivity() {
                         val action = call.argument<String>("action") ?: ""
                         result.success(TraceActionRunner.runSystemAction(this, action))
                     }
+                    "runTaskerTask" -> {
+                        val taskName = call.argument<String>("taskName")
+                        val (ok, msg) = TraceActionRunner.runTaskerTask(this, taskName)
+                        result.success(mapOf("ok" to ok, "message" to msg))
+                    }
                     "consumePendingLaunchRoute" -> {
                         val route = pendingRoute
                         pendingRoute = null
@@ -183,9 +188,29 @@ class MainActivity : FlutterActivity() {
                     "openPlayStore" -> {
                         result.success(openPlayStoreListing())
                     }
+                    "getDynamicWallpaperColors" -> {
+                        result.success(getDynamicWallpaperColors())
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun getDynamicWallpaperColors(): Map<String, Int>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return try {
+            mapOf(
+                "preview" to getColor(android.R.color.system_accent1_500),
+                "lightAccent" to getColor(android.R.color.system_accent1_600),
+                "lightAccentSoft" to getColor(android.R.color.system_accent1_100),
+                "lightOnAccentSoft" to getColor(android.R.color.system_accent1_900),
+                "darkAccent" to getColor(android.R.color.system_accent1_300),
+                "darkAccentSoft" to getColor(android.R.color.system_accent1_800),
+                "darkOnAccentSoft" to getColor(android.R.color.system_accent1_50),
+            )
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun getAppInfo(): Map<String, Any?> {

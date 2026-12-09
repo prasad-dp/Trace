@@ -39,6 +39,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
       switch (event.type) {
         case BillingEventType.purchased:
         case BillingEventType.restored:
+        case BillingEventType.trialStarted:
           setState(() => _isPurchasing = false);
           break;
         case BillingEventType.pending:
@@ -221,7 +222,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
             ),
             const SizedBox(height: 22),
 
-            if (isPro) ...[
+            if (billing.isPurchasedPro) ...[
               // Already Pro Banner
               Container(
                 padding: const EdgeInsets.all(20),
@@ -268,6 +269,51 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                 ),
               ),
             ] else ...[
+              if (billing.isTrialActive) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: cobaltSoftBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: cobaltSoftBorder, width: 1.5),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.hourglass_top_rounded,
+                        color: cobaltInk,
+                        size: 26,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '1-Day Free Trial Active',
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: cobaltInk,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${billing.trialRemainingLabel} · All Pro features unlocked. Upgrade anytime to keep Pro permanently.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: tc.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               // Feature highlights
               Card(
                 child: Padding(
@@ -390,6 +436,77 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                   ],
                 ),
               ),
+              if (!billing.hasUsedTrial && !billing.isTrialActive) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: tc.surface,
+                    borderRadius: BorderRadius.circular(TraceTheme.cardRadius),
+                    border: Border.all(color: cobaltSoftBorder, width: 1.3),
+                  ),
+                  child: Row(
+                    children: [
+                      TraceIconBox(
+                        icon: Icons.bolt_rounded,
+                        color: cobaltInk,
+                        bgColor: cobaltSoftBg,
+                        borderColor: cobaltSoftBorder,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Try Pro Free for 1 Day',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '24-hour full access · No card or sign-up needed',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: tc.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cobaltInk,
+                          side: BorderSide(color: cobaltInk, width: 1.2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        onPressed: () async {
+                          HapticFeedback.lightImpact();
+                          await ref
+                              .read(isProProvider.notifier)
+                              .startFreeTrial();
+                        },
+                        child: const Text('Try 1 Day'),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (billing.hasUsedTrial && !billing.isTrialActive) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Your 1-day free trial has ended. Choose a plan below to unlock Pro permanently.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: tc.textSecondary,
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
 
               // Plan options

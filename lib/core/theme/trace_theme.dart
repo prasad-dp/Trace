@@ -177,6 +177,50 @@ extension TraceThemeContext on BuildContext {
           : TraceSemanticColors.light);
 }
 
+/// Android 12+ Material You wallpaper-extracted accent colors.
+@immutable
+class DynamicWallpaperPalette {
+  const DynamicWallpaperPalette({
+    required this.preview,
+    required this.lightAccent,
+    required this.lightAccentSoft,
+    required this.lightOnAccentSoft,
+    required this.darkAccent,
+    required this.darkAccentSoft,
+    required this.darkOnAccentSoft,
+  });
+
+  final Color preview;
+  final Color lightAccent;
+  final Color lightAccentSoft;
+  final Color lightOnAccentSoft;
+  final Color darkAccent;
+  final Color darkAccentSoft;
+  final Color darkOnAccentSoft;
+
+  factory DynamicWallpaperPalette.fromMap(Map<String, int> map) {
+    return DynamicWallpaperPalette(
+      preview: Color(map['preview'] ?? 0xFF3B82F6),
+      lightAccent: Color(map['lightAccent'] ?? 0xFF2554C7),
+      lightAccentSoft: Color(map['lightAccentSoft'] ?? 0xFFE5ECFA),
+      lightOnAccentSoft: Color(map['lightOnAccentSoft'] ?? 0xFF0B1F4D),
+      darkAccent: Color(map['darkAccent'] ?? 0xFF93C5FD),
+      darkAccentSoft: Color(map['darkAccentSoft'] ?? 0xFF1A2B52),
+      darkOnAccentSoft: Color(map['darkOnAccentSoft'] ?? 0xFFF3F6FC),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DynamicWallpaperPalette &&
+      other.preview == preview &&
+      other.lightAccent == lightAccent &&
+      other.darkAccent == darkAccent;
+
+  @override
+  int get hashCode => Object.hash(preview, lightAccent, darkAccent);
+}
+
 class TraceTheme {
   // Studio ink palette constants.
   static const Color brandCobalt = Color(0xFF2554C7);
@@ -291,10 +335,33 @@ class TraceTheme {
     );
   }
 
-  static ThemeData dark() => _build(Brightness.dark, TraceSemanticColors.dark);
+  static ThemeData dark({DynamicWallpaperPalette? dynamicPalette}) {
+    final tc = dynamicPalette == null
+        ? TraceSemanticColors.dark
+        : TraceSemanticColors.dark.copyWith(
+            accent: dynamicPalette.darkAccent,
+            onAccent: dynamicPalette.darkAccent.computeLuminance() > 0.45
+                ? const Color(0xFF0E0E0D)
+                : Colors.white,
+            accentSoft: dynamicPalette.darkAccentSoft,
+            onAccentSoft: dynamicPalette.darkOnAccentSoft,
+          );
+    return _build(Brightness.dark, tc);
+  }
 
-  static ThemeData light() =>
-      _build(Brightness.light, TraceSemanticColors.light);
+  static ThemeData light({DynamicWallpaperPalette? dynamicPalette}) {
+    final tc = dynamicPalette == null
+        ? TraceSemanticColors.light
+        : TraceSemanticColors.light.copyWith(
+            accent: dynamicPalette.lightAccent,
+            onAccent: dynamicPalette.lightAccent.computeLuminance() > 0.45
+                ? const Color(0xFF161614)
+                : Colors.white,
+            accentSoft: dynamicPalette.lightAccentSoft,
+            onAccentSoft: dynamicPalette.lightOnAccentSoft,
+          );
+    return _build(Brightness.light, tc);
+  }
 
   static ThemeData _build(Brightness brightness, TraceSemanticColors tc) {
     final isDark = brightness == Brightness.dark;

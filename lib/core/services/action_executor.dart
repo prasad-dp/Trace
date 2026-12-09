@@ -155,6 +155,10 @@ class ActionExecutor {
           message: ok ? 'Triggered shortcut' : 'Could not trigger shortcut',
         );
 
+      case TraceActionType.tasker:
+        final res = await NativeBridge.runTaskerTask(action.target);
+        return ExecutionResult(success: res.ok, message: res.message);
+
       case TraceActionType.flow:
         return const ExecutionResult(
           success: false,

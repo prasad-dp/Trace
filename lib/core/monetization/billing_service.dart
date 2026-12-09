@@ -45,6 +45,7 @@ enum BillingEventType {
   purchased,
   restored,
   restoredEmpty,
+  trialStarted,
   pending,
   cancelled,
   error,
@@ -60,13 +61,21 @@ class BillingPurchaseEvent {
 
 /// Billing service managing In-App Purchases and Trace Pro entitlement state.
 class BillingService {
-  BillingService({this.prefs, InAppPurchase? iap})
-      : _iap = iap ?? InAppPurchase.instance;
+  BillingService({
+    this.prefs,
+    InAppPurchase? iap,
+    DateTime Function()? clock,
+  })  : _iap = iap ?? InAppPurchase.instance,
+        _now = clock ?? DateTime.now;
 
   static const String prefKeyIsPro = 'trace.monetization.is_pro';
+  static const String prefKeyTrialStartedAtMs =
+      'trace.monetization.trial_started_ms';
+  static const Duration trialDuration = Duration(hours: 24);
 
   SharedPreferences? prefs;
   final InAppPurchase _iap;
+  final DateTime Function() _now;
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   Future<void>? _initFuture;
   bool _disposed = false;
@@ -91,7 +100,39 @@ class BillingService {
 
   bool _initialized = false;
   bool _isPro = false;
-  bool get isPro => _isPro;
+  DateTime? _trialStartedAt;
+
+  /// True when the user owns Trace Pro permanently or via active subscription.
+  bool get isPurchasedPro => _isPro;
+
+  /// True when a 1-day (24-hour) no-card trial has been used and has not expired.
+  bool get isTrialActive {
+    if (_isPro || _trialStartedAt == null) return false;
+    final elapsed = _now().difference(_trialStartedAt!);
+    return !elapsed.isNegative && elapsed < trialDuration;
+  }
+
+  /// True once the 1-day trial has been started on this installation.
+  bool get hasUsedTrial => _trialStartedAt != null;
+
+  /// Effective Trace Pro access (purchased entitlement or active 1-day trial).
+  bool get isPro => _isPro || isTrialActive;
+
+  Duration get trialRemaining {
+    if (_trialStartedAt == null) return Duration.zero;
+    final left = trialDuration - _now().difference(_trialStartedAt!);
+    if (left.isNegative) return Duration.zero;
+    return left > trialDuration ? trialDuration : left;
+  }
+
+  String get trialRemainingLabel {
+    final rem = trialRemaining;
+    if (rem <= Duration.zero) return 'Expired';
+    final hours = rem.inHours;
+    final mins = rem.inMinutes % 60;
+    if (hours > 0) return '${hours}h ${mins}m left';
+    return '${mins.clamp(1, 59)}m left';
+  }
 
   List<TraceProductItem> _products = ProPricing.getFallbackProducts();
   List<TraceProductItem> get products => _products;
@@ -120,7 +161,10 @@ class BillingService {
     _initialized = true;
     prefs ??= await SharedPreferences.getInstance();
     _isPro = prefs?.getBool(prefKeyIsPro) ?? false;
-    _emitProStatus(_isPro);
+    final trialMs = prefs?.getInt(prefKeyTrialStartedAtMs);
+    _trialStartedAt =
+        trialMs != null ? DateTime.fromMillisecondsSinceEpoch(trialMs) : null;
+    _emitProStatus(isPro);
 
     await _connectAndLoad(syncPurchasesOnSuccess: true);
   }
@@ -428,6 +472,31 @@ class BillingService {
     _isPro = isPro;
     prefs ??= await SharedPreferences.getInstance();
     await prefs?.setBool(prefKeyIsPro, isPro);
+    _emitProStatus(this.isPro);
+  }
+
+  /// Starts a local 1-day (24-hour) no-card Trace Pro trial if unused.
+  Future<bool> startFreeTrial() async {
+    if (_isPro || _trialStartedAt != null) {
+      return false;
+    }
+    final startedAt = _now();
+    _trialStartedAt = startedAt;
+    prefs ??= await SharedPreferences.getInstance();
+    await prefs?.setInt(
+      prefKeyTrialStartedAtMs,
+      startedAt.millisecondsSinceEpoch,
+    );
+    _emitProStatus(true);
+    _emitEvent(
+      BillingEventType.trialStarted,
+      '1-Day Trace Pro trial activated! Enjoy unlimited access for 24 hours.',
+    );
+    return true;
+  }
+
+  /// Re-evaluates trial expiry (e.g. on app resume) and updates listeners.
+  void checkTrialExpiration() {
     _emitProStatus(isPro);
   }
 

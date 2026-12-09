@@ -49,6 +49,7 @@ enum TraceActionType {
   systemAction,
   clipboardSearch,
   shortcut,
+  tasker,
   flow,
 }
 
@@ -424,6 +425,7 @@ class TraceSettings {
     this.showGrid = true,
     this.showLiveMatchPreview = true,
     this.themeMode = TraceThemeMode.dark,
+    this.useDynamicColor = false,
   });
 
   final int strokeColorValue;
@@ -440,6 +442,7 @@ class TraceSettings {
   final bool showGrid;
   final bool showLiveMatchPreview;
   final TraceThemeMode themeMode;
+  final bool useDynamicColor;
 
   bool get darkMode => themeMode == TraceThemeMode.dark;
 
@@ -456,6 +459,7 @@ class TraceSettings {
     bool? showGrid,
     bool? showLiveMatchPreview,
     TraceThemeMode? themeMode,
+    bool? useDynamicColor,
   }) {
     return TraceSettings(
       strokeColorValue: strokeColorValue ?? this.strokeColorValue,
@@ -468,6 +472,7 @@ class TraceSettings {
       showGrid: showGrid ?? this.showGrid,
       showLiveMatchPreview: showLiveMatchPreview ?? this.showLiveMatchPreview,
       themeMode: themeMode ?? this.themeMode,
+      useDynamicColor: useDynamicColor ?? this.useDynamicColor,
     );
   }
 
@@ -483,6 +488,7 @@ class TraceSettings {
         'showLiveMatchPreview': showLiveMatchPreview,
         'themeMode': themeMode.name,
         'darkMode': themeMode != TraceThemeMode.light,
+        'useDynamicColor': useDynamicColor,
       };
 
   factory TraceSettings.fromJson(Map<String, dynamic> json) {
@@ -512,6 +518,7 @@ class TraceSettings {
       showGrid: json['showGrid'] as bool? ?? true,
       showLiveMatchPreview: json['showLiveMatchPreview'] as bool? ?? true,
       themeMode: parsedMode,
+      useDynamicColor: json['useDynamicColor'] as bool? ?? false,
     );
   }
 }

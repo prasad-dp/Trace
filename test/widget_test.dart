@@ -14,6 +14,7 @@ import 'package:trace_launcher/core/presets/starter_traces.dart';
 import 'package:trace_launcher/core/theme/trace_theme.dart';
 import 'package:trace_launcher/core/providers/trace_providers.dart';
 import 'package:trace_launcher/core/recognizer/gesture_recognizer.dart';
+import 'package:trace_launcher/core/services/action_executor.dart';
 import 'package:trace_launcher/core/services/native_bridge.dart';
 import 'package:trace_launcher/core/services/storage_service.dart';
 import 'package:trace_launcher/features/draw_pad/draw_pad_screen.dart';
@@ -1285,10 +1286,77 @@ void main() {
     expect(find.text('Open Feedback'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('Tasker action serializes cleanly and ActionExecutor handles desktop gracefully', () async {
+    const action = TraceAction(
+      type: TraceActionType.tasker,
+      target: 'Morning Routine',
+      label: 'Tasker: Morning Routine',
+    );
+    final roundTrip = TraceAction.fromJson(action.toJson());
+    expect(roundTrip.type, TraceActionType.tasker);
+    expect(roundTrip.target, 'Morning Routine');
+
+    final res = await ActionExecutor.executeAction(action);
+    expect(res.success, isFalse);
+    expect(res.message, contains('Android'));
+  });
+
+  testWidgets('Material You DynamicWallpaperPalette tints theme and Studio exposes toggle', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'trace_onboarding_seen_v1': true});
+
+    const samplePalette = DynamicWallpaperPalette(
+      preview: Color(0xFF10B981),
+      lightAccent: Color(0xFF047857),
+      lightAccentSoft: Color(0xFFD1FAE5),
+      lightOnAccentSoft: Color(0xFF064E3B),
+      darkAccent: Color(0xFF6EE7B7),
+      darkAccentSoft: Color(0xFF064E3B),
+      darkOnAccentSoft: Color(0xFFECFDF5),
+    );
+    final lightDyn = TraceTheme.light(dynamicPalette: samplePalette);
+    final darkDyn = TraceTheme.dark(dynamicPalette: samplePalette);
+    expect(lightDyn.extension<TraceSemanticColors>()!.accent, const Color(0xFF047857));
+    expect(darkDyn.extension<TraceSemanticColors>()!.accent, const Color(0xFF6EE7B7));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dynamicWallpaperPaletteProvider.overrideWith(
+            (ref) => _FixedDynamicPaletteNotifier(samplePalette),
+          ),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Material You Wallpaper Theme'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Material You Wallpaper Theme'), findsOneWidget);
+    expect(
+      find.text('Extract accent tones from your Android 12+ wallpaper'),
+      findsOneWidget,
+    );
+  });
 }
 
 class _FakeProNotifier extends ProNotifier {
   _FakeProNotifier(bool initial) : super(BillingService()) {
     state = initial;
   }
+}
+
+class _FixedDynamicPaletteNotifier extends DynamicWallpaperNotifier {
+  _FixedDynamicPaletteNotifier(DynamicWallpaperPalette palette) {
+    state = palette;
+  }
+
+  @override
+  Future<void> refresh() async {}
 }

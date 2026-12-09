@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/trace_gesture.dart';
 import '../presets/ios_app_catalog.dart';
+import '../theme/trace_theme.dart';
 
 /// Home-screen widget variants available on Android.
 enum TraceWidgetKind {
@@ -254,6 +255,33 @@ class NativeBridge {
     }
   }
 
+  /// Triggers a Tasker task by exact task name on Android.
+  static Future<({bool ok, String message})> runTaskerTask(
+    String taskName,
+  ) async {
+    final trimmed = taskName.trim();
+    if (trimmed.isEmpty) {
+      return (ok: false, message: 'Enter a Tasker task name');
+    }
+    if (!Platform.isAndroid) {
+      return (
+        ok: false,
+        message: 'Tasker actions are supported on Android devices',
+      );
+    }
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'runTaskerTask',
+        {'taskName': trimmed},
+      );
+      final ok = raw?['ok'] as bool? ?? false;
+      final message = raw?['message'] as String? ?? 'Could not run Tasker task';
+      return (ok: ok, message: message);
+    } on PlatformException catch (e) {
+      return (ok: false, message: e.message ?? 'Could not trigger Tasker task');
+    }
+  }
+
   /// Executes a cross-platform system action (flashlight, camera, media, volume, settings, timer).
   static Future<String> performSystemAction(SystemActionKind kind) async {
     if (!_isMobile) {
@@ -268,6 +296,26 @@ class NativeBridge {
       return result ?? kind.label;
     } on PlatformException catch (e) {
       return e.message ?? 'Could not run ${kind.label}';
+    }
+  }
+
+  /// Fetches Material You wallpaper-extracted accent colors on Android 12+.
+  static Future<DynamicWallpaperPalette?> getDynamicWallpaperPalette() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'getDynamicWallpaperColors',
+      );
+      if (raw == null || raw.isEmpty) return null;
+      final parsed = <String, int>{};
+      for (final entry in raw.entries) {
+        final v = entry.value;
+        if (v is int) parsed[entry.key] = v;
+      }
+      if (parsed.isEmpty) return null;
+      return DynamicWallpaperPalette.fromMap(parsed);
+    } on PlatformException {
+      return null;
     }
   }
 

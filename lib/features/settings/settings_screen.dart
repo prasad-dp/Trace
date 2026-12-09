@@ -131,6 +131,8 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final stats = ref.watch(statsProvider);
     final isPro = ref.watch(isProProvider);
+    final billing = ref.watch(billingServiceProvider);
+    final isTrial = billing.isTrialActive;
     final tc = context.traceColors;
 
     return Scaffold(
@@ -257,9 +259,11 @@ class SettingsScreen extends ConsumerWidget {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    isPro
-                                        ? 'Trace Pro Active'
-                                        : 'Upgrade to Trace Pro',
+                                    isTrial
+                                        ? 'Trace Pro Trial'
+                                        : isPro
+                                            ? 'Trace Pro Active'
+                                            : 'Upgrade to Trace Pro',
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
@@ -288,7 +292,9 @@ class SettingsScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    'PRO',
+                                    isTrial
+                                        ? '${billing.trialRemaining.inHours.clamp(1, 24)}H LEFT'
+                                        : 'PRO',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
@@ -303,9 +309,13 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              isPro
-                                  ? 'Unlimited Traces, Flow Traces, all stroke styles & JSON Backup unlocked'
-                                  : 'Unlock unlimited Traces, Flow Traces, Prism & Calligraphic styles',
+                              isTrial
+                                  ? '${billing.trialRemainingLabel} · Tap to unlock permanently'
+                                  : isPro
+                                      ? 'Unlimited Traces, Flow Traces, all stroke styles & JSON Backup unlocked'
+                                      : billing.hasUsedTrial
+                                          ? 'Unlock unlimited Traces, Flow Traces, Prism & Calligraphic styles'
+                                          : 'Unlock all Pro features · Free 1-day trial available',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: isPro
@@ -666,6 +676,51 @@ class SettingsScreen extends ConsumerWidget {
                           .read(settingsProvider.notifier)
                           .update((s) => s.copyWith(themeMode: selection.first)),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (context) {
+                      final dynPalette =
+                          ref.watch(dynamicWallpaperPaletteProvider);
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Row(
+                          children: [
+                            const Flexible(
+                              child: Text('Material You Wallpaper Theme'),
+                            ),
+                            if (dynPalette != null) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: dynPalette.preview,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: tc.borderStrong,
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        subtitle: Text(
+                          dynPalette != null
+                              ? 'Extract accent tones from your Android 12+ wallpaper'
+                              : 'Uses wallpaper accent on Android 12+ devices',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tc.textSecondary,
+                          ),
+                        ),
+                        value: settings.useDynamicColor,
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .update((s) => s.copyWith(useDynamicColor: v)),
+                      );
+                    },
                   ),
                 ],
               ),

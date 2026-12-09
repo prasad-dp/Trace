@@ -6,6 +6,7 @@ import '../presets/ios_app_catalog.dart';
 import '../presets/starter_traces.dart';
 import '../services/native_bridge.dart';
 import '../services/storage_service.dart';
+import '../theme/trace_theme.dart';
 
 final storageServiceProvider = Provider<StorageService>((ref) {
   return StorageService();
@@ -183,5 +184,20 @@ class OverlayConfigNotifier extends StateNotifier<OverlayConfigModel> {
 
   Future<bool> showOverlayNow() async {
     return NativeBridge.showOverlayNow();
+  }
+}
+
+final dynamicWallpaperPaletteProvider = StateNotifierProvider<
+    DynamicWallpaperNotifier, DynamicWallpaperPalette?>((ref) {
+  return DynamicWallpaperNotifier();
+});
+
+class DynamicWallpaperNotifier extends StateNotifier<DynamicWallpaperPalette?> {
+  DynamicWallpaperNotifier() : super(null) {
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    state = await NativeBridge.getDynamicWallpaperPalette();
   }
 }

@@ -449,6 +449,11 @@ class _AddStepDialogState extends ConsumerState<_AddStepDialog> {
           target: target,
           label: _appLabel.isNotEmpty ? _appLabel : target,
         ),
+      TraceActionType.tasker => TraceAction(
+          type: TraceActionType.tasker,
+          target: target,
+          label: 'Tasker: $target',
+        ),
       _ => TraceAction(
           type: _type,
           target: target,
@@ -577,6 +582,10 @@ class _AddStepDialogState extends ConsumerState<_AddStepDialog> {
                   value: TraceActionType.shortcut,
                   child: Text('iOS Shortcut / URI'),
                 ),
+                DropdownMenuItem(
+                  value: TraceActionType.tasker,
+                  child: Text('Tasker Task'),
+                ),
               ],
               onChanged: (v) {
                 if (v != null) {
@@ -622,6 +631,7 @@ class _AddStepDialogState extends ConsumerState<_AddStepDialog> {
                           TraceActionType.clipboardSearch =>
                             'Search Base URL (optional)',
                           TraceActionType.shortcut => 'Shortcut Name or URI',
+                          TraceActionType.tasker => 'Tasker Task Name',
                           _ => 'URL (https://...)',
                         },
                       ),

@@ -477,5 +477,99 @@ void main() {
       expect(find.text('Trace Pro Active'), findsOneWidget);
       expect(find.text('Switch to Free (Test Mode)'), findsOneWidget);
     });
+
+    test('1-day free trial grants 24h Pro access once and expires cleanly', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime(2026, 12, 9, 10, 0);
+      final store = _ConfigurableStoreInAppPurchase(
+        restoredBatches: [const <PurchaseDetails>[]],
+      );
+
+      final billing = BillingService(
+        prefs: prefs,
+        iap: store,
+        clock: () => now,
+      );
+      await billing.initialize();
+      expect(billing.isPro, isFalse);
+      expect(billing.hasUsedTrial, isFalse);
+
+      final started = await billing.startFreeTrial();
+      expect(started, isTrue);
+      expect(billing.isPro, isTrue);
+      expect(billing.isTrialActive, isTrue);
+      expect(billing.isPurchasedPro, isFalse);
+      expect(billing.trialRemaining.inHours, 24);
+
+      // Cannot restart a second time
+      expect(await billing.startFreeTrial(), isFalse);
+
+      // Survives restart + online empty Play Store restore during active 24h window
+      now = now.add(const Duration(hours: 12));
+      final restored = BillingService(
+        prefs: prefs,
+        iap: store,
+        clock: () => now,
+      );
+      await restored.initialize();
+      await Future<void>.delayed(Duration.zero);
+      expect(restored.isPro, isTrue);
+      expect(restored.isTrialActive, isTrue);
+      expect(restored.trialRemaining.inHours, 12);
+
+      // Expires right after 24 hours
+      now = now.add(const Duration(hours: 12, seconds: 1));
+      restored.checkTrialExpiration();
+      expect(restored.isTrialActive, isFalse);
+      expect(restored.isPro, isFalse);
+      expect(restored.hasUsedTrial, isTrue);
+
+      billing.dispose();
+      restored.dispose();
+      await store.close();
+    });
+
+    testWidgets('ProScreen Try 1 Day activates 24h trial banner while keeping upgrade plans', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final billing = BillingService(prefs: prefs, iap: _FakeInAppPurchase());
+      await billing.initialize();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingServiceProvider.overrideWithValue(billing),
+          ],
+          child: const MaterialApp(home: ProScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Try 1 Day'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Try 1 Day'));
+      await tester.pumpAndSettle();
+
+      expect(billing.isTrialActive, isTrue);
+      expect(billing.isPro, isTrue);
+      await tester.scrollUntilVisible(
+        find.text('1-Day Free Trial Active'),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('1-Day Free Trial Active'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Unlock Trace Pro'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Unlock Trace Pro'), findsOneWidget);
+    });
   });
 }

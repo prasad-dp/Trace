@@ -39,7 +39,21 @@ class ProNotifier extends StateNotifier<bool> {
 
   Future<void> setPro(bool isPro) async {
     await _billingService.setProStatus(isPro);
-    state = isPro;
+    state = _billingService.isPro;
+  }
+
+  Future<bool> startFreeTrial() async {
+    final ok = await _billingService.startFreeTrial();
+    state = _billingService.isPro;
+    return ok;
+  }
+
+  void checkTrialExpiration() {
+    _billingService.checkTrialExpiration();
+    final effective = _billingService.isPro;
+    if (state != effective) {
+      state = effective;
+    }
   }
 }
 
