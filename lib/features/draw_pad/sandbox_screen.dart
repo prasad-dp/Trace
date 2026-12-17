@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/trace_gesture.dart';
 import '../../core/providers/trace_providers.dart';
 import '../../core/recognizer/gesture_recognizer.dart';
+import '../../core/theme/trace_celebration.dart';
 import '../../core/theme/trace_theme.dart';
 import 'widgets/trace_canvas.dart';
 import 'widgets/trace_thumbnail.dart';
@@ -104,11 +104,16 @@ class _GestureSandboxScreenState extends ConsumerState<GestureSandboxScreen> {
           item.copyWith(samples: [...item.samples, copy]),
         );
     if (!mounted) return;
-    if (ref.read(settingsProvider).hapticFeedback) {
-      HapticFeedback.lightImpact();
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Added sample to "${item.name}"')),
+    final haptic = ref.read(settingsProvider).hapticFeedback;
+    final updatedCount = item.samples.length + 1;
+    TraceCelebration.show(
+      context,
+      badgeLabel: 'SAMPLE TRAINED',
+      title: 'Added to "${item.name}"',
+      subtitle: '$updatedCount variation${updatedCount == 1 ? '' : 's'} saved for sharper matching.',
+      accentColor: item.color,
+      strokes: copy,
+      haptic: haptic,
     );
     _evaluate();
   }

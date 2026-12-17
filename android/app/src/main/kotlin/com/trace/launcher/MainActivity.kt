@@ -201,6 +201,23 @@ class MainActivity : FlutterActivity() {
                     "getDynamicWallpaperColors" -> {
                         result.success(getDynamicWallpaperColors())
                     }
+                    "loadVerifiedBillingSeal" -> {
+                        val snap = TraceBillingVault.loadVerifiedSeal(this)
+                        result.success(
+                            mapOf(
+                                "hasRecord" to snap.hasRecord,
+                                "valid" to snap.valid,
+                                "isPro" to snap.isPro,
+                                "trialStartedWallMs" to snap.trialStartedWallMs,
+                                "trialValidByMonotonicClock" to snap.trialValidByMonotonicClock,
+                            )
+                        )
+                    }
+                    "saveBillingSeal" -> {
+                        val isProFlag = call.argument<Boolean>("isPro") ?: false
+                        val trialWall = call.argument<Number>("trialStartedWallMs")?.toLong()
+                        result.success(TraceBillingVault.saveSeal(this, isProFlag, trialWall))
+                    }
                     else -> result.notImplemented()
                 }
             }

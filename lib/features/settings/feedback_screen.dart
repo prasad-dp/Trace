@@ -39,12 +39,15 @@ class FeedbackScreen extends ConsumerStatefulWidget {
     );
   }
 
+  /// Official support & feedback inbox pre-filled in `mailto:` drafts.
+  static const String supportEmail = 'dptechsupport10@gmail.com';
+
   @override
   ConsumerState<FeedbackScreen> createState() => _FeedbackScreenState();
 }
 
 class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
-  static const String _supportEmail = 'support@tracelauncher.app';
+  static const String _supportEmail = FeedbackScreen.supportEmail;
 
   late FeedbackCategory _category;
   final _messageCtrl = TextEditingController();
@@ -145,7 +148,10 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     if (!launched) {
       try {
         await SharePlus.instance.share(
-          ShareParams(text: '$subject\n\n$body', subject: subject),
+          ShareParams(
+            text: 'To: $_supportEmail\n$subject\n\n$body',
+            subject: subject,
+          ),
         );
         launched = true;
       } catch (_) {}
@@ -157,10 +163,14 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       _draftHandled = launched;
     });
     if (!launched) {
-      await Clipboard.setData(ClipboardData(text: '$subject\n\n$body'));
+      await Clipboard.setData(
+        ClipboardData(text: 'To: $_supportEmail\n$subject\n\n$body'),
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Feedback copied to clipboard')),
+          const SnackBar(
+            content: Text('Feedback copied — send to $_supportEmail'),
+          ),
         );
       }
     }
@@ -169,11 +179,15 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   Future<void> _copyReport() async {
     final subject = '[Trace Feedback] ${_category.label}';
     final body = _composeBody();
-    await Clipboard.setData(ClipboardData(text: '$subject\n\n$body'));
+    await Clipboard.setData(
+      ClipboardData(text: 'To: $_supportEmail\n$subject\n\n$body'),
+    );
     if (mounted) {
       setState(() => _draftHandled = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Feedback draft copied to clipboard')),
+        const SnackBar(
+          content: Text('Feedback draft copied for $_supportEmail'),
+        ),
       );
     }
   }
@@ -266,7 +280,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.send_rounded, size: 18),
-              label: Text(_sending ? 'Opening...' : 'Share Feedback'),
+              label: Text(_sending ? 'Opening...' : 'Send Feedback Email'),
             ),
           ),
           const SizedBox(height: 8),
@@ -277,6 +291,12 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               icon: const Icon(Icons.copy_rounded, size: TraceTheme.iconMd),
               label: const Text('Copy Report to Clipboard'),
             ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Opens your email app addressed to $_supportEmail with your pre-filled report.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: tc.textMuted),
           ),
         ],
       ),

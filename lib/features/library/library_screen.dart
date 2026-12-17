@@ -322,7 +322,7 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _TraceCard extends StatelessWidget {
+class _TraceCard extends StatefulWidget {
   const _TraceCard({
     required this.item,
     required this.onEdit,
@@ -338,130 +338,146 @@ class _TraceCard extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
+  State<_TraceCard> createState() => _TraceCardState();
+}
+
+class _TraceCardState extends State<_TraceCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final tc = context.traceColors;
     final ink = TraceTheme.adaptiveInk(context, item.color);
+    final disableMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(TraceTheme.cardRadius),
-        onTap: onEdit,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: tc.surfaceElevated,
-                  borderRadius: BorderRadius.circular(TraceTheme.innerRadius),
-                  border: Border.all(color: tc.border),
-                ),
-                child: item.samples.isNotEmpty
-                    ? Center(
-                        child: TraceThumbnail(
-                          strokes: item.samples.first,
-                          color: ink,
-                          size: 38,
-                        ),
-                      )
-                    : Icon(Icons.gesture_rounded, color: ink),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+    return AnimatedScale(
+      scale: (_pressed && !disableMotion) ? 0.985 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(TraceTheme.cardRadius),
+          onTap: widget.onEdit,
+          onHighlightChanged: (v) {
+            if (_pressed != v) setState(() => _pressed = v);
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: tc.surfaceElevated,
+                    borderRadius: BorderRadius.circular(TraceTheme.innerRadius),
+                    border: Border.all(color: ink.withValues(alpha: 0.28)),
+                  ),
+                  child: item.samples.isNotEmpty
+                      ? Center(
+                          child: TraceThumbnail(
+                            strokes: item.samples.first,
+                            color: ink,
+                            size: 38,
                           ),
-                        ),
-                        if (item.isFlow) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tc.accentSoft,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                        )
+                      : Icon(Icons.gesture_rounded, color: ink),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
                             child: Text(
-                              'FLOW • ${item.flowSteps.length}',
-                              style: TraceTheme.tabular(
-                                TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: tc.onAccentSoft,
+                              item.name,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (item.isFlow) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tc.accentSoft,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'FLOW • ${item.flowSteps.length}',
+                                style: TraceTheme.tabular(
+                                  TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: tc.onAccentSoft,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      item.action.label.isNotEmpty
-                          ? item.action.label
-                          : item.action.target,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: tc.textSecondary,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${item.samples.length} sample${item.samples.length == 1 ? '' : 's'} • ${item.launchCount} launches',
-                      style: TraceTheme.tabular(
-                        TextStyle(
-                          fontSize: 11.5,
-                          color: tc.textMuted,
+                      const SizedBox(height: 3),
+                      Text(
+                        item.action.label.isNotEmpty
+                            ? item.action.label
+                            : item.action.target,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: tc.textSecondary,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '${item.samples.length} sample${item.samples.length == 1 ? '' : 's'} • ${item.launchCount} launches',
+                        style: TraceTheme.tabular(
+                          TextStyle(
+                            fontSize: 11.5,
+                            color: tc.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: item.isPinned ? 'Unpin' : 'Pin to Draw Pad',
-                onPressed: onTogglePin,
-                iconSize: TraceTheme.iconChevron,
-                icon: Icon(
-                  item.isPinned
-                      ? Icons.push_pin_rounded
-                      : Icons.push_pin_outlined,
-                  color: item.isPinned ? ink : tc.textSecondary,
+                IconButton(
+                  tooltip: item.isPinned ? 'Unpin' : 'Pin to Draw Pad',
+                  onPressed: widget.onTogglePin,
+                  iconSize: TraceTheme.iconChevron,
+                  icon: Icon(
+                    item.isPinned
+                        ? Icons.push_pin_rounded
+                        : Icons.push_pin_outlined,
+                    color: item.isPinned ? ink : tc.textSecondary,
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Test Run',
-                onPressed: onRun,
-                iconSize: TraceTheme.iconBar,
-                icon: Icon(
-                  Icons.play_arrow_rounded,
-                  color: tc.textPrimary,
+                IconButton(
+                  tooltip: 'Test Run',
+                  onPressed: widget.onRun,
+                  iconSize: TraceTheme.iconBar,
+                  icon: Icon(
+                    Icons.play_arrow_rounded,
+                    color: tc.textPrimary,
+                  ),
                 ),
-              ),
               PopupMenuButton<String>(
                 iconSize: TraceTheme.iconChevron,
                 iconColor: tc.textSecondary,
                 icon: const Icon(Icons.more_vert_rounded),
                 onSelected: (v) {
-                  if (v == 'edit') onEdit();
-                  if (v == 'delete') onDelete();
+                  if (v == 'edit') widget.onEdit();
+                  if (v == 'delete') widget.onDelete();
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'edit', child: Text('Edit')),
@@ -471,6 +487,7 @@ class _TraceCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

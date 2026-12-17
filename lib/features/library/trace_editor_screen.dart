@@ -9,6 +9,7 @@ import '../../core/monetization/monetization_providers.dart';
 import '../../core/presets/ios_app_catalog.dart';
 import '../../core/providers/trace_providers.dart';
 import '../../core/recognizer/gesture_recognizer.dart';
+import '../../core/theme/trace_celebration.dart';
 import '../../core/theme/trace_theme.dart';
 import '../draw_pad/widgets/trace_canvas.dart';
 import '../draw_pad/widgets/trace_thumbnail.dart';
@@ -217,6 +218,8 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
         initialSteps: _flowSteps,
         onSaveTraceNow: canDirectSave
             ? (updatedSteps) async {
+                final isNew = widget.existing == null;
+                final rootOverlay = Overlay.maybeOf(context, rootOverlay: true);
                 setState(() {
                   _flowSteps = updatedSteps;
                   _flowStepsUpdatedPendingSave = false;
@@ -229,6 +232,11 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
                 if (mounted) {
                   setState(() => _allowPop = true);
                   Navigator.of(context).pop(true);
+                  _celebrateSavedItem(
+                    rootOverlay,
+                    _lastSavedItem,
+                    isNew: isNew,
+                  );
                 }
               }
             : null,
@@ -376,6 +384,13 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
       createdAt: widget.existing?.createdAt ?? DateTime.now(),
     );
 
+    if (!mounted) return false;
+    final isNew = widget.existing == null;
+    final rootOverlay = popEditorOnSuccess
+        ? Overlay.maybeOf(context, rootOverlay: true)
+        : null;
+    _lastSavedItem = item;
+
     await ref.read(tracesProvider.notifier).upsertTrace(item);
     if (mounted) {
       setState(() {
@@ -384,9 +399,38 @@ class _TraceEditorScreenState extends ConsumerState<TraceEditorScreen> {
       });
       if (popEditorOnSuccess) {
         Navigator.of(context).pop(true);
+        _celebrateSavedItem(rootOverlay, item, isNew: isNew);
       }
     }
     return true;
+  }
+
+  TraceItem? _lastSavedItem;
+
+  void _celebrateSavedItem(
+    OverlayState? rootOverlay,
+    TraceItem? item, {
+    required bool isNew,
+  }) {
+    if (item == null || rootOverlay == null || !mounted) return;
+    final haptic = ref.read(settingsProvider).hapticFeedback;
+    final subtitle = item.isFlow
+        ? '${item.name} • ${item.flowSteps.length} step${item.flowSteps.length == 1 ? '' : 's'}'
+        : '${item.name} • ${item.action.label.isNotEmpty ? item.action.label : item.action.target}';
+    TraceCelebration.show(
+      context,
+      overlay: rootOverlay,
+      badgeLabel: item.isFlow
+          ? (isNew ? 'NEW FLOW' : 'FLOW SAVED')
+          : (isNew ? 'NEW TRACE' : 'TRACE SAVED'),
+      title: item.isFlow
+          ? (isNew ? 'Flow Created!' : 'Flow Saved!')
+          : (isNew ? 'Trace Created!' : 'Trace Saved!'),
+      subtitle: subtitle,
+      accentColor: item.color,
+      strokes: item.samples.isNotEmpty ? item.samples.first : null,
+      haptic: haptic,
+    );
   }
 
   Future<void> _handleBackWithUnsavedCheck() async {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/native_bridge.dart';
 import 'pro_pricing.dart';
 
 /// Product IDs registered in Google Play Console / Apple App Store.
@@ -160,8 +161,41 @@ class BillingService {
   Future<void> _runInitialize() async {
     _initialized = true;
     prefs ??= await SharedPreferences.getInstance();
-    _isPro = prefs?.getBool(prefKeyIsPro) ?? false;
-    final trialMs = prefs?.getInt(prefKeyTrialStartedAtMs);
+    var cachedPro = prefs?.getBool(prefKeyIsPro) ?? false;
+    var trialMs = prefs?.getInt(prefKeyTrialStartedAtMs);
+
+    final seal = await NativeBridge.loadVerifiedBillingSeal();
+    if (seal != null) {
+      if (seal.hasRecord && !seal.valid) {
+        // Keystore HMAC verification failed (prefs tampering): fail closed.
+        cachedPro = false;
+        trialMs = null;
+        await prefs?.setBool(prefKeyIsPro, false);
+        await prefs?.remove(prefKeyTrialStartedAtMs);
+      } else if (seal.hasRecord && seal.valid) {
+        cachedPro = seal.isPro;
+        trialMs = seal.trialStartedMs;
+        await prefs?.setBool(prefKeyIsPro, cachedPro);
+        if (trialMs != null) {
+          await prefs?.setInt(prefKeyTrialStartedAtMs, trialMs);
+        } else {
+          await prefs?.remove(prefKeyTrialStartedAtMs);
+        }
+        if (!cachedPro && trialMs != null && !seal.trialValidByMonotonicClock) {
+          trialMs = _now()
+              .subtract(trialDuration + const Duration(minutes: 5))
+              .millisecondsSinceEpoch;
+          await prefs?.setInt(prefKeyTrialStartedAtMs, trialMs);
+        }
+      } else if (!seal.hasRecord && (cachedPro || trialMs != null)) {
+        await NativeBridge.saveBillingSeal(
+          isPro: cachedPro,
+          trialStartedMs: trialMs,
+        );
+      }
+    }
+
+    _isPro = cachedPro;
     _trialStartedAt =
         trialMs != null ? DateTime.fromMillisecondsSinceEpoch(trialMs) : null;
     _emitProStatus(isPro);
@@ -434,13 +468,18 @@ class BillingService {
         _emitEvent(BillingEventType.cancelled, 'Purchase cancelled');
       } else if (purchaseDetails.status == PurchaseStatus.purchased ||
           purchaseDetails.status == PurchaseStatus.restored) {
-        if (TraceProductIds.all.contains(purchaseDetails.productID)) {
+        if (_isValidPurchasePayload(purchaseDetails)) {
           if (purchaseDetails.status == PurchaseStatus.restored) {
             restoredInBatch = true;
           } else {
             grantedInBatch = true;
           }
           await setProStatus(true);
+        } else if (TraceProductIds.all.contains(purchaseDetails.productID)) {
+          _emitEvent(
+            BillingEventType.error,
+            'Purchase receipt verification payload was incomplete.',
+          );
         }
         if (purchaseDetails.pendingCompletePurchase) {
           try {
@@ -467,11 +506,21 @@ class BillingService {
     }
   }
 
-  /// Updates Pro status and persists to SharedPreferences.
+  static bool _isValidPurchasePayload(PurchaseDetails details) {
+    if (!TraceProductIds.all.contains(details.productID)) return false;
+    final serverToken = details.verificationData.serverVerificationData.trim();
+    final localData = details.verificationData.localVerificationData.trim();
+    return serverToken.isNotEmpty && localData.isNotEmpty;
+  }
+
+  /// Updates Pro status and persists to SharedPreferences + Keystore seal.
   Future<void> setProStatus(bool isPro) async {
     _isPro = isPro;
     prefs ??= await SharedPreferences.getInstance();
     await prefs?.setBool(prefKeyIsPro, isPro);
+    final trialMs = _trialStartedAt?.millisecondsSinceEpoch ??
+        prefs?.getInt(prefKeyTrialStartedAtMs);
+    await NativeBridge.saveBillingSeal(isPro: isPro, trialStartedMs: trialMs);
     _emitProStatus(this.isPro);
   }
 
@@ -486,6 +535,10 @@ class BillingService {
     await prefs?.setInt(
       prefKeyTrialStartedAtMs,
       startedAt.millisecondsSinceEpoch,
+    );
+    await NativeBridge.saveBillingSeal(
+      isPro: _isPro,
+      trialStartedMs: startedAt.millisecondsSinceEpoch,
     );
     _emitProStatus(true);
     _emitEvent(

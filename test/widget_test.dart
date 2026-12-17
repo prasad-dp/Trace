@@ -11,6 +11,7 @@ import 'package:trace_launcher/core/monetization/billing_service.dart';
 import 'package:trace_launcher/core/monetization/monetization_providers.dart';
 import 'package:trace_launcher/core/presets/ios_app_catalog.dart';
 import 'package:trace_launcher/core/presets/starter_traces.dart';
+import 'package:trace_launcher/core/theme/trace_celebration.dart';
 import 'package:trace_launcher/core/theme/trace_theme.dart';
 import 'package:trace_launcher/core/providers/trace_providers.dart';
 import 'package:trace_launcher/core/recognizer/gesture_recognizer.dart';
@@ -1394,6 +1395,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('100% Offline & Private'), findsOneWidget);
     expect(find.text('On-Device Gesture Matching'), findsOneWidget);
+    expect(find.text('Version 1.0.0'), findsOneWidget);
+    expect(find.textContaining('(1)'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Privacy Policy'),
       250,
@@ -1767,6 +1770,124 @@ void main() {
     await tester.tap(find.byTooltip('Dismiss'));
     await tester.pumpAndSettle();
     expect(find.text('Grant'), findsNothing);
+  });
+
+  testWidgets('TraceCelebration renders card on overlay, supports tap dismiss, and settles cleanly', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: TraceTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => TraceCelebration.show(
+                      context,
+                      badgeLabel: 'NEW FLOW',
+                      title: 'Flow Created!',
+                      subtitle: 'Focus Flow • 3 steps',
+                      strokes: const [
+                        TraceStroke(
+                          points: [
+                            Point2D(x: 0, y: 0),
+                            Point2D(x: 50, y: 80),
+                            Point2D(x: 100, y: 10),
+                          ],
+                        ),
+                      ],
+                      haptic: false,
+                    ),
+                    child: const Text('Celebrate'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Celebrate'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('NEW FLOW'), findsOneWidget);
+    expect(find.text('Flow Created!'), findsOneWidget);
+    expect(find.text('Focus Flow • 3 steps'), findsOneWidget);
+
+    // Tap card to dismiss early
+    await tester.tap(find.text('Flow Created!'));
+    await tester.pumpAndSettle();
+    expect(find.text('Flow Created!'), findsNothing);
+
+    // Trigger again and verify finite auto-dismiss settles cleanly on pumpAndSettle
+    await tester.tap(find.text('Celebrate'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Flow Created!'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Flow Created!'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TraceCelebration honors reduced motion setting without throwing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          theme: TraceTheme.dark(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => TraceCelebration.show(
+                  context,
+                  badgeLabel: 'PRO UNLOCKED',
+                  title: 'Trace Pro Activated!',
+                  subtitle: 'Unlimited Traces ready.',
+                  haptic: false,
+                ),
+                child: const Text('Unlock'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Unlock'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Trace Pro Activated!'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Trace Pro Activated!'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('FeedbackScreen targets dptechsupport10@gmail.com in UI and email config', (
+    tester,
+  ) async {
+    expect(FeedbackScreen.supportEmail, 'dptechsupport10@gmail.com');
+    expect(const TraceAppInfo().versionDisplay, 'v1.0.0');
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: FeedbackScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Send Feedback Email'), findsOneWidget);
+    expect(
+      find.textContaining('dptechsupport10@gmail.com'),
+      findsOneWidget,
+    );
   });
 }
 

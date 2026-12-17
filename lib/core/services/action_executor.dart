@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../models/trace_gesture.dart';
+import 'action_security.dart';
 import 'native_bridge.dart';
 
 class ExecutionResult {
@@ -79,34 +80,48 @@ class ActionExecutor {
         );
 
       case TraceActionType.url:
-        final ok = await NativeBridge.openUrl(action.target);
+        final safeUrl = ActionSecurity.sanitizeWebUrl(action.target);
+        if (safeUrl == null) {
+          return const ExecutionResult(
+            success: false,
+            message: 'Invalid or blocked URL',
+          );
+        }
+        final ok = await NativeBridge.openUrl(safeUrl);
         return ExecutionResult(
           success: ok,
           message: ok ? 'Opened ${action.target}' : 'Invalid or blocked URL',
         );
 
       case TraceActionType.phoneCall:
-        final ok = await NativeBridge.openUrl('tel:${action.target}');
+        final safeTel = ActionSecurity.sanitizeContactTarget(action.target);
+        final ok =
+            safeTel != null && await NativeBridge.openUrl('tel:$safeTel');
         return ExecutionResult(
           success: ok,
           message: ok ? 'Dialing ${action.target}' : 'Could not open dialer',
         );
 
       case TraceActionType.sms:
+        final safeSms = ActionSecurity.sanitizeContactTarget(action.target);
         final body = action.extra?.isNotEmpty == true
             ? '?body=${Uri.encodeComponent(action.extra!)}'
             : '';
-        final ok = await NativeBridge.openUrl('sms:${action.target}$body');
+        final ok =
+            safeSms != null && await NativeBridge.openUrl('sms:$safeSms$body');
         return ExecutionResult(
           success: ok,
           message: ok ? 'Messaging ${action.target}' : 'Could not open Messages',
         );
 
       case TraceActionType.email:
-        final subj = action.extra?.isNotEmpty == true
-            ? '?subject=${Uri.encodeComponent(action.extra!)}'
-            : '';
-        final ok = await NativeBridge.openUrl('mailto:${action.target}$subj');
+        final safeMail = ActionSecurity.sanitizeContactTarget(action.target);
+        final safeSubject =
+            ActionSecurity.sanitizeSingleLineExtra(action.extra);
+        final subj =
+            safeSubject != null ? '?subject=${Uri.encodeComponent(safeSubject)}' : '';
+        final ok =
+            safeMail != null && await NativeBridge.openUrl('mailto:$safeMail$subj');
         return ExecutionResult(
           success: ok,
           message: ok ? 'Composing email' : 'Could not open Mail',
@@ -127,6 +142,14 @@ class ActionExecutor {
         return ExecutionResult(success: !failed, message: msg);
 
       case TraceActionType.clipboardSearch:
+        final safeBase =
+            ActionSecurity.sanitizeClipboardSearchBase(action.target);
+        if (safeBase == null) {
+          return const ExecutionResult(
+            success: false,
+            message: 'Blocked insecure clipboard search URL',
+          );
+        }
         final clip = await Clipboard.getData(Clipboard.kTextPlain);
         final text = clip?.text?.trim() ?? '';
         if (text.isEmpty) {
@@ -135,28 +158,38 @@ class ActionExecutor {
             message: 'Clipboard is empty',
           );
         }
-        final base = action.target.isNotEmpty
-            ? action.target
-            : 'https://www.google.com/search?q=';
-        final ok = await NativeBridge.openUrl('$base${Uri.encodeComponent(text)}');
+        final ok =
+            await NativeBridge.openUrl('$safeBase${Uri.encodeComponent(text)}');
         return ExecutionResult(
           success: ok,
           message: ok ? 'Searching "$text"' : 'Could not open search',
         );
 
       case TraceActionType.shortcut:
-        // Supports iOS Shortcuts (`shortcuts://run-shortcut?name=...`) or Android deep links.
-        final target = action.target.contains('://')
+        // Supports iOS Shortcuts (`shortcuts://run-shortcut?name=...`) or safe Android deep links.
+        final candidate = action.target.contains('://')
             ? action.target
             : 'shortcuts://run-shortcut?name=${Uri.encodeComponent(action.target)}';
-        final ok = await NativeBridge.openUrl(target);
+        final safeDeepLink = ActionSecurity.sanitizeDeepLink(candidate);
+        final ok = safeDeepLink != null &&
+            await NativeBridge.openUrl(safeDeepLink);
         return ExecutionResult(
           success: ok,
           message: ok ? 'Triggered shortcut' : 'Could not trigger shortcut',
         );
 
       case TraceActionType.tasker:
-        final res = await NativeBridge.runTaskerTask(action.target);
+        final cleanTask = ActionSecurity.sanitizeSingleLineExtra(
+          action.target,
+          maxLength: 160,
+        );
+        if (cleanTask == null) {
+          return const ExecutionResult(
+            success: false,
+            message: 'Enter a valid Tasker task name',
+          );
+        }
+        final res = await NativeBridge.runTaskerTask(cleanTask);
         return ExecutionResult(success: res.ok, message: res.message);
 
       case TraceActionType.flow:

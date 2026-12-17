@@ -88,7 +88,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 'Trace is designed to run 100% offline on your device.\n\n'
                 '• Gesture & Launch Data: Your drawn strokes, custom Traces, and launch statistics remain stored locally on your device. Trace never uploads gestures, usage logs, or personal shortcuts to remote servers.\n\n'
                 '• Optional Permissions: Installed-app discovery is used solely so you can bind Traces to apps you choose. Overlay, Camera/Torch, Bluetooth, and Audio permissions are used strictly when you enable the floating overlay/bubble or trigger an action you configured.\n\n'
-                '• Backups & Feedback: Exported .json backups and feedback drafts are shared only when you explicitly tap Export or Share Feedback.',
+                '• Backups & Feedback: Exported .json backups and feedback drafts are shared only when you explicitly tap Export or Send Feedback Email.',
                 style: TextStyle(
                   fontSize: 13.5,
                   color: tc.textSecondary,
@@ -144,7 +144,7 @@ class _AboutScreenState extends State<AboutScreen> {
                           border: Border.all(color: tc.border),
                         ),
                         child: Text(
-                          'Version ${_appInfo.versionDisplay}',
+                          'Version ${_appInfo.versionName}',
                           style: TraceTheme.tabular(
                             TextStyle(
                               fontSize: 11.5,

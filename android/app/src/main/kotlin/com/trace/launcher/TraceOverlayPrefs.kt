@@ -47,7 +47,7 @@ internal object TraceOverlayPrefs {
             overlayOpacityPercent = p.getInt("overlayOpacityPercent", 80).coerceIn(30, 95),
             overlayBlurRadius = p.getInt("overlayBlurRadius", 14).coerceIn(0, 32),
             overlayAutoClose = p.getBoolean("overlayAutoClose", true),
-            overlayDismissTimeoutMs = p.getInt("overlayDismissTimeoutMs", 12000),
+            overlayDismissTimeoutMs = p.getInt("overlayDismissTimeoutMs", 12000).coerceIn(3000, 60000),
             overlayOnWidgetTap = p.getBoolean("overlayOnWidgetTap", true),
             overlayOnTileTap = p.getBoolean("overlayOnTileTap", true),
             floatingBubbleEnabled = p.getBoolean("floatingBubbleEnabled", false),
@@ -59,15 +59,15 @@ internal object TraceOverlayPrefs {
 
     fun saveConfig(context: Context, map: Map<String, Any?>) {
         val e = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-        (map["overlayOpacityPercent"] as? Number)?.let { e.putInt("overlayOpacityPercent", it.toInt()) }
-        (map["overlayBlurRadius"] as? Number)?.let { e.putInt("overlayBlurRadius", it.toInt()) }
+        (map["overlayOpacityPercent"] as? Number)?.let { e.putInt("overlayOpacityPercent", it.toInt().coerceIn(30, 95)) }
+        (map["overlayBlurRadius"] as? Number)?.let { e.putInt("overlayBlurRadius", it.toInt().coerceIn(0, 32)) }
         (map["overlayAutoClose"] as? Boolean)?.let { e.putBoolean("overlayAutoClose", it) }
-        (map["overlayDismissTimeoutMs"] as? Number)?.let { e.putInt("overlayDismissTimeoutMs", it.toInt()) }
+        (map["overlayDismissTimeoutMs"] as? Number)?.let { e.putInt("overlayDismissTimeoutMs", it.toInt().coerceIn(3000, 60000)) }
         (map["overlayOnWidgetTap"] as? Boolean)?.let { e.putBoolean("overlayOnWidgetTap", it) }
         (map["overlayOnTileTap"] as? Boolean)?.let { e.putBoolean("overlayOnTileTap", it) }
         (map["floatingBubbleEnabled"] as? Boolean)?.let { e.putBoolean("floatingBubbleEnabled", it) }
-        (map["floatingBubbleRadiusDp"] as? Number)?.let { e.putInt("floatingBubbleRadiusDp", it.toInt()) }
-        (map["floatingBubbleIdleOpacityPercent"] as? Number)?.let { e.putInt("floatingBubbleIdleOpacityPercent", it.toInt()) }
+        (map["floatingBubbleRadiusDp"] as? Number)?.let { e.putInt("floatingBubbleRadiusDp", it.toInt().coerceIn(18, 36)) }
+        (map["floatingBubbleIdleOpacityPercent"] as? Number)?.let { e.putInt("floatingBubbleIdleOpacityPercent", it.toInt().coerceIn(20, 100)) }
         (map["floatingBubbleDismissByDrag"] as? Boolean)?.let { e.putBoolean("floatingBubbleDismissByDrag", it) }
         e.apply()
     }
@@ -104,8 +104,8 @@ internal object TraceOverlayPrefs {
             val obj = JSONObject(raw)
             OverlayStrokeSettings(
                 strokeColorValue = obj.optLong("strokeColorValue", 0xFF3B82F6).toInt(),
-                strokeWidth = obj.optDouble("strokeWidth", 6.5).toFloat(),
-                autoLaunchDelayMs = obj.optInt("autoLaunchDelayMs", 600),
+                strokeWidth = obj.optDouble("strokeWidth", 6.5).toFloat().coerceIn(2.0f, 18.0f),
+                autoLaunchDelayMs = obj.optInt("autoLaunchDelayMs", 600).coerceIn(0, 3000),
                 confidenceThreshold = obj.optDouble("confidenceThreshold", 0.62).coerceIn(0.45, 0.90),
                 hapticFeedback = obj.optBoolean("hapticFeedback", true),
                 showGrid = obj.optBoolean("showGrid", true)
@@ -130,7 +130,16 @@ internal object TraceOverlayPrefs {
             put("timestampMs", System.currentTimeMillis())
         }
         arr.put(item)
-        prefs.edit().putString(KEY_LAUNCH_QUEUE, arr.toString()).apply()
+        val trimmed = if (arr.length() > 100) {
+            val capped = JSONArray()
+            for (i in (arr.length() - 100) until arr.length()) {
+                capped.put(arr.get(i))
+            }
+            capped
+        } else {
+            arr
+        }
+        prefs.edit().putString(KEY_LAUNCH_QUEUE, trimmed.toString()).apply()
     }
 
     fun consumeOverlayLaunches(context: Context): List<Map<String, Any>> {

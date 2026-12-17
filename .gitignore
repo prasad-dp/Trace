@@ -47,8 +47,13 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Built APKs / third-party packages (keep binaries out of git)
+# Built APKs / third-party packages & signing secrets (keep keys/binaries out of git)
 *.apk
 *.xapk
+*.aab
+*.jks
+*.keystore
+android/key.properties
 /apk/
 .agents/
+.scratch/

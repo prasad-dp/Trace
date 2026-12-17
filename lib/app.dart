@@ -127,10 +127,21 @@ class _TraceShellState extends ConsumerState<_TraceShell>
         resizeToAvoidBottomInset: false,
         body: IndexedStack(
           index: _tab,
-          children: const [
-            DrawPadScreen(),
-            LibraryScreen(),
-            SettingsScreen(),
+          children: [
+            for (var i = 0; i < 3; i++)
+              IgnorePointer(
+                ignoring: _tab != i,
+                child: AnimatedOpacity(
+                  opacity: _tab == i ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 140),
+                  curve: Curves.easeOut,
+                  child: switch (i) {
+                    0 => const DrawPadScreen(),
+                    1 => const LibraryScreen(),
+                    _ => const SettingsScreen(),
+                  },
+                ),
+              ),
           ],
         ),
         bottomNavigationBar: DecoratedBox(

@@ -420,29 +420,108 @@ class _FlowBuilderSheetState extends State<FlowBuilderSheet>
                   },
                   itemBuilder: (context, index) {
                     final s = _steps[index];
-                    return ListTile(
+                    final tc = context.traceColors;
+                    return Padding(
                       key: ValueKey(s.id),
-                      onTap: () => _editStep(index),
-                      leading: CircleAvatar(
-                        radius: 14,
-                        child: Text('${index + 1}',
-                            style: const TextStyle(fontSize: 12)),
+                      padding: EdgeInsets.only(
+                        bottom: index == _steps.length - 1 ? 0 : 8,
                       ),
-                      title: Text(
-                        s.action.label.isNotEmpty
-                            ? s.action.label
-                            : s.action.target,
-                      ),
-                      subtitle: Text(
-                        [
-                          if (s.delayMs > 0) 'Delay ${s.delayMs}ms',
-                          if (s.condition?.startHour != null)
-                            'Hours ${s.condition!.startHour}:00–${s.condition!.endHour}:59',
-                        ].join(' • ').ifEmpty('Immediate'),
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        onPressed: () => setState(() => _steps.removeAt(index)),
+                      child: Material(
+                        color: tc.surfaceElevated,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: tc.border),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _editStep(index),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.drag_indicator_rounded,
+                                  size: 18,
+                                  color: tc.textMuted,
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: tc.accentSoft,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: tc.accent.withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${index + 1}',
+                                    style: TraceTheme.tabular(
+                                      TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: tc.onAccentSoft,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.action.label.isNotEmpty
+                                            ? s.action.label
+                                            : s.action.target,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: tc.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          _FlowStepPill(
+                                            label: s.delayMs > 0
+                                                ? 'Delay ${s.delayMs}ms'
+                                                : 'Immediate',
+                                            color: s.delayMs > 0
+                                                ? tc.proGold
+                                                : tc.success,
+                                          ),
+                                          if (s.condition?.startHour != null)
+                                            _FlowStepPill(
+                                              label:
+                                                  'Hours ${s.condition!.startHour}:00–${s.condition!.endHour}:59',
+                                              color: TraceTheme.brandCobalt,
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Remove step',
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                    color: tc.textSecondary,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _steps.removeAt(index)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -495,10 +574,6 @@ class _FlowBuilderSheetState extends State<FlowBuilderSheet>
     ),
     );
   }
-}
-
-extension on String {
-  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }
 
 class _AddStepDialog extends ConsumerStatefulWidget {
@@ -889,6 +964,38 @@ class _AddStepDialogState extends ConsumerState<_AddStepDialog> {
         ),
       ],
     ),
+    );
+  }
+}
+
+class _FlowStepPill extends StatelessWidget {
+  const _FlowStepPill({
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        label,
+        style: TraceTheme.tabular(
+          TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ),
     );
   }
 }

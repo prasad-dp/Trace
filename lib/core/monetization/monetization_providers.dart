@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'billing_service.dart';
@@ -32,6 +33,7 @@ class ProNotifier extends StateNotifier<bool> {
   }
 
   Future<void> toggleForTesting() async {
+    if (!kDebugMode) return;
     final next = !state;
     await _billingService.setProStatus(next);
     state = next;

@@ -11,7 +11,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/models/trace_gesture.dart';
 import '../../core/monetization/monetization_providers.dart';
 import '../../core/providers/trace_providers.dart';
+import '../../core/services/action_security.dart';
 import '../../core/services/storage_service.dart';
+import '../../core/theme/trace_celebration.dart';
 import '../../core/theme/trace_theme.dart';
 import '../draw_pad/sandbox_screen.dart';
 import '../pro/pro_screen.dart';
@@ -70,7 +72,11 @@ class SettingsScreen extends ConsumerWidget {
       final res = await FilePicker.platform.pickFiles(type: FileType.any);
       if (res == null || res.files.single.path == null) return;
       final path = res.files.single.path!;
-      final raw = await File(path).readAsString();
+      final file = File(path);
+      if (await file.length() > ActionSecurity.maxBackupBytes) {
+        throw const FormatException('Backup file exceeds 5 MB size limit');
+      }
+      final raw = await file.readAsString();
       final parsed = StorageService.importBackup(raw);
       if (!context.mounted) return;
       final mode = await showDialog<String>(
@@ -107,14 +113,15 @@ class SettingsScreen extends ConsumerWidget {
         await ref.read(settingsProvider.notifier).update((_) => parsed.settings!);
       }
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              mode == 'merge'
-                  ? 'Merged ${parsed.traces.length} Traces from backup'
-                  : 'Restored ${parsed.traces.length} Traces',
-            ),
-          ),
+        final haptic = ref.read(settingsProvider).hapticFeedback;
+        TraceCelebration.show(
+          context,
+          badgeLabel: mode == 'merge' ? 'BACKUP MERGED' : 'BACKUP RESTORED',
+          title: mode == 'merge'
+              ? 'Merged ${parsed.traces.length} Traces!'
+              : 'Restored ${parsed.traces.length} Traces!',
+          subtitle: 'Your gesture library and backup preferences are ready.',
+          haptic: haptic,
         );
       }
     } catch (e) {
@@ -927,8 +934,12 @@ class SettingsScreen extends ConsumerWidget {
                     if (ok == true) {
                       await ref.read(tracesProvider.notifier).resetToStarters();
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Starter Traces restored')),
+                        TraceCelebration.show(
+                          context,
+                          badgeLabel: 'LIBRARY RESET',
+                          title: 'Starter Traces Restored',
+                          subtitle: 'Default gesture templates are ready on your Draw Pad.',
+                          haptic: ref.read(settingsProvider).hapticFeedback,
                         );
                       }
                     }

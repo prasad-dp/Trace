@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/trace_gesture.dart';
 import '../models/trace_stats.dart';
 import '../presets/starter_traces.dart';
+import 'action_security.dart';
 
 class StorageService {
   static const String _tracesKey = 'trace_items_v1';
@@ -130,10 +131,14 @@ class StorageService {
     });
   }
 
-  /// Parses a JSON backup string into Traces and optional Settings.
+  /// Parses and validates a JSON backup string into Traces and optional Settings,
+  /// rejecting oversized payloads and unsafe/blocked action URI schemes.
   static ({List<TraceItem> traces, TraceSettings? settings}) importBackup(
     String raw,
   ) {
+    if (raw.length > ActionSecurity.maxBackupBytes) {
+      throw const FormatException('Backup file exceeds 5 MB size limit');
+    }
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid Trace backup format');
@@ -142,9 +147,60 @@ class StorageService {
     if (rawTraces is! List) {
       throw const FormatException('Backup file has no traces list');
     }
-    final tracesList = rawTraces
-        .map((e) => TraceItem.fromJson(e as Map<String, dynamic>))
-        .toList();
+    if (rawTraces.length > ActionSecurity.maxBackupTraces) {
+      throw const FormatException(
+        'Backup exceeds maximum allowed Traces (${ActionSecurity.maxBackupTraces})',
+      );
+    }
+
+    final tracesList = <TraceItem>[];
+    for (final entry in rawTraces) {
+      final item = TraceItem.fromJson(entry as Map<String, dynamic>);
+      if (item.samples.length > ActionSecurity.maxSamplesPerTrace) {
+        throw FormatException(
+          'Trace "${item.name}" exceeds maximum sample count',
+        );
+      }
+      for (final sample in item.samples) {
+        if (sample.length > ActionSecurity.maxStrokesPerSample) {
+          throw FormatException(
+            'Trace "${item.name}" exceeds maximum strokes per sample',
+          );
+        }
+        for (final stroke in sample) {
+          if (stroke.points.length > ActionSecurity.maxPointsPerStroke) {
+            throw FormatException(
+              'Trace "${item.name}" exceeds maximum points per stroke',
+            );
+          }
+        }
+      }
+      if (item.flowSteps.length > ActionSecurity.maxFlowSteps) {
+        throw FormatException(
+          'Trace "${item.name}" exceeds maximum Flow steps (${ActionSecurity.maxFlowSteps})',
+        );
+      }
+
+      final validatedAction = ActionSecurity.validateActionForImport(item.action);
+      final validatedSteps = item.flowSteps
+          .map(
+            (step) => FlowStep(
+              id: step.id,
+              action: ActionSecurity.validateActionForImport(step.action),
+              delayMs: step.delayMs.clamp(0, 10000),
+              condition: step.condition,
+            ),
+          )
+          .toList();
+
+      tracesList.add(
+        item.copyWith(
+          action: validatedAction,
+          flowSteps: validatedSteps,
+        ),
+      );
+    }
+
     final settingsMap = decoded['settings'] as Map<String, dynamic>?;
     return (
       traces: tracesList,

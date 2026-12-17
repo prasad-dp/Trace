@@ -6,6 +6,24 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/trace_gesture.dart';
 import '../presets/ios_app_catalog.dart';
 import '../theme/trace_theme.dart';
+import 'action_security.dart';
+
+/// Verified snapshot of Pro & trial flags from the Android Keystore vault.
+class BillingSealSnapshot {
+  const BillingSealSnapshot({
+    required this.hasRecord,
+    required this.valid,
+    required this.isPro,
+    this.trialStartedMs,
+    required this.trialValidByMonotonicClock,
+  });
+
+  final bool hasRecord;
+  final bool valid;
+  final bool isPro;
+  final int? trialStartedMs;
+  final bool trialValidByMonotonicClock;
+}
 
 /// Home-screen widget variants available on Android.
 enum TraceWidgetKind {
@@ -154,7 +172,7 @@ class TraceAppInfo {
   bool get isInstalledFromPlayStore =>
       installerPackage == 'com.android.vending';
 
-  String get versionDisplay => 'v$versionName ($versionCode)';
+  String get versionDisplay => 'v$versionName';
 
   String get installSourceLabel => isInstalledFromPlayStore
       ? 'Google Play Store'
@@ -220,12 +238,12 @@ class NativeBridge {
 
   /// Launches an app by package name (Android) or URL scheme (iOS).
   static Future<bool> launchApp(String identifier) async {
-    if (identifier.isEmpty) return false;
+    if (!ActionSecurity.isValidAppIdentifier(identifier)) return false;
     if (Platform.isAndroid) {
       try {
         final ok = await _channel.invokeMethod<bool>(
           'launchApp',
-          {'packageName': identifier},
+          {'packageName': identifier.trim()},
         );
         return ok ?? false;
       } on PlatformException {
@@ -238,14 +256,10 @@ class NativeBridge {
     return false;
   }
 
-  /// Opens a URL, deep link, phone dialer, SMS, or email URI.
+  /// Opens a validated URL, deep link, phone dialer, SMS, or email URI.
   static Future<bool> openUrl(String rawUrl) async {
-    final trimmed = rawUrl.trim();
-    if (trimmed.isEmpty) return false;
-    final normalized =
-        trimmed.contains('://') || trimmed.startsWith('tel:') || trimmed.startsWith('sms:') || trimmed.startsWith('mailto:')
-            ? trimmed
-            : 'https://$trimmed';
+    final normalized = ActionSecurity.sanitizeDeepLink(rawUrl);
+    if (normalized == null) return false;
     if (Platform.isAndroid) {
       try {
         final ok = await _channel.invokeMethod<bool>(
@@ -491,6 +505,47 @@ class NativeBridge {
       );
     } catch (_) {
       return const TraceAppInfo();
+    }
+  }
+
+  /// Loads Keystore-verified Pro/trial seal on Android (returns null elsewhere).
+  static Future<BillingSealSnapshot?> loadVerifiedBillingSeal() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'loadVerifiedBillingSeal',
+      );
+      if (raw == null) return null;
+      return BillingSealSnapshot(
+        hasRecord: raw['hasRecord'] as bool? ?? false,
+        valid: raw['valid'] as bool? ?? false,
+        isPro: raw['isPro'] as bool? ?? false,
+        trialStartedMs: (raw['trialStartedWallMs'] as num?)?.toInt(),
+        trialValidByMonotonicClock:
+            raw['trialValidByMonotonicClock'] as bool? ?? false,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists an AndroidKeyStore HMAC-signed billing & trial seal on Android.
+  static Future<bool> saveBillingSeal({
+    required bool isPro,
+    int? trialStartedMs,
+  }) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'saveBillingSeal',
+        {
+          'isPro': isPro,
+          'trialStartedWallMs': trialStartedMs,
+        },
+      );
+      return ok ?? false;
+    } catch (_) {
+      return false;
     }
   }
 

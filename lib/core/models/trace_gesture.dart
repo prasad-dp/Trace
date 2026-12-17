@@ -214,8 +214,8 @@ class FlowCondition {
       };
 
   factory FlowCondition.fromJson(Map<String, dynamic> json) => FlowCondition(
-        startHour: (json['startHour'] as num?)?.toInt(),
-        endHour: (json['endHour'] as num?)?.toInt(),
+        startHour: (json['startHour'] as num?)?.toInt().clamp(0, 23),
+        endHour: (json['endHour'] as num?)?.toInt().clamp(0, 23),
       );
 }
 
@@ -243,7 +243,7 @@ class FlowStep {
   factory FlowStep.fromJson(Map<String, dynamic> json) => FlowStep(
         id: json['id'] as String? ?? '',
         action: TraceAction.fromJson(json['action'] as Map<String, dynamic>),
-        delayMs: (json['delayMs'] as num?)?.toInt() ?? 0,
+        delayMs: ((json['delayMs'] as num?)?.toInt() ?? 0).clamp(0, 10000),
         condition: json['condition'] != null
             ? FlowCondition.fromJson(json['condition'] as Map<String, dynamic>)
             : null,
@@ -338,7 +338,8 @@ class TraceItem {
             const [],
         colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFF2554C7,
         iconCodePoint: (json['iconCodePoint'] as num?)?.toInt(),
-        launchCount: (json['launchCount'] as num?)?.toInt() ?? 0,
+        launchCount:
+            ((json['launchCount'] as num?)?.toInt() ?? 0).clamp(0, 10000000),
         isPinned: json['isPinned'] as bool? ?? false,
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
             DateTime.now(),
@@ -504,13 +505,16 @@ class TraceSettings {
     return TraceSettings(
       strokeColorValue:
           (json['strokeColorValue'] as num?)?.toInt() ?? 0xFF3B82F6,
-      strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 6.5,
-      glowIntensity: (json['glowIntensity'] as num?)?.toDouble() ?? 0.85,
+      strokeWidth:
+          ((json['strokeWidth'] as num?)?.toDouble() ?? 6.5).clamp(2.0, 18.0),
+      glowIntensity:
+          ((json['glowIntensity'] as num?)?.toDouble() ?? 0.85).clamp(0.0, 1.0),
       strokeStyle: StrokeStyle.values.firstWhere(
         (e) => e.name == json['strokeStyle'],
         orElse: () => StrokeStyle.neonGlow,
       ),
-      autoLaunchDelayMs: (json['autoLaunchDelayMs'] as num?)?.toInt() ?? 600,
+      autoLaunchDelayMs:
+          ((json['autoLaunchDelayMs'] as num?)?.toInt() ?? 600).clamp(0, 3000),
       confidenceThreshold:
           ((json['confidenceThreshold'] as num?)?.toDouble() ?? 0.62)
               .clamp(0.45, 0.90),

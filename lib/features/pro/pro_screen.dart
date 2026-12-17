@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/monetization/billing_service.dart';
 import '../../core/monetization/monetization_providers.dart';
+import '../../core/theme/trace_celebration.dart';
 import '../../core/theme/trace_theme.dart';
 
 /// Premium paywall & subscription management screen for Trace Pro.
@@ -84,13 +85,23 @@ class _ProScreenState extends ConsumerState<ProScreen> {
     ref.listen<bool>(isProProvider, (prev, next) {
       if (prev != true && next == true && mounted) {
         setState(() => _isPurchasing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Trace Pro activated! Enjoy unlimited access.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        final isTrialNow = ref.read(billingServiceProvider).isTrialActive;
+        final rootOverlay = Overlay.maybeOf(context, rootOverlay: true);
+        final proColor = context.traceColors.proGold;
         _safePop();
+        TraceCelebration.show(
+          context,
+          overlay: rootOverlay,
+          badgeLabel: isTrialNow ? 'TRIAL STARTED' : 'PRO UNLOCKED',
+          title: isTrialNow
+              ? '1-Day Free Trial Active!'
+              : 'Trace Pro Activated!',
+          subtitle: isTrialNow
+              ? 'Unlimited Traces, multi-step Flows & cloud backup for 24h.'
+              : 'Unlimited Traces, multi-step Flows & Pro features unlocked.',
+          accentColor: proColor,
+          icon: Icons.workspace_premium_rounded,
+        );
       }
     });
 

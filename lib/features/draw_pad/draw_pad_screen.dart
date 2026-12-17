@@ -12,6 +12,7 @@ import '../../core/providers/trace_providers.dart';
 import '../../core/recognizer/gesture_recognizer.dart';
 import '../../core/services/action_executor.dart';
 import '../../core/theme/trace_brand_mark.dart';
+import '../../core/theme/trace_celebration.dart';
 import '../../core/theme/trace_theme.dart';
 import '../library/trace_editor_screen.dart';
 import '../onboarding/onboarding_sheet.dart';
@@ -285,11 +286,21 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
     );
     await ref.read(tracesProvider.notifier).upsertTrace(updated);
     if (!mounted) return;
+    final haptic = ref.read(settingsProvider).hapticFeedback;
     setState(() {
       _adaptiveCandidate = null;
       _adaptiveStrokes = null;
       _statusBanner = 'Added sample to ${target.name}';
     });
+    TraceCelebration.show(
+      context,
+      badgeLabel: 'SAMPLE TRAINED',
+      title: 'Added to "${target.name}"',
+      subtitle: '${updated.samples.length} variations trained for smoother recognition.',
+      accentColor: target.color,
+      strokes: strokes,
+      haptic: haptic,
+    );
   }
 
   void _undoLastStroke() {
@@ -680,16 +691,13 @@ class _DrawPadScreenState extends ConsumerState<DrawPadScreen>
                       builder: (context, _) {
                         final t = _pulseController.value;
                         if (t == 0 || t == 1) return const SizedBox.shrink();
-                        final opacity = (1.0 - t) * 0.45;
                         return IgnorePointer(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16.5),
-                              border: Border.all(
-                                color: _pulseColor.withValues(alpha: opacity),
-                                width: 1.5,
-                              ),
+                          child: CustomPaint(
+                            painter: _MatchRipplePainter(
+                              progress: t,
+                              color: _pulseColor,
                             ),
+                            child: const SizedBox.expand(),
                           ),
                         );
                       },
@@ -1274,4 +1282,62 @@ class _CandidateBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MatchRipplePainter extends CustomPainter {
+  _MatchRipplePainter({
+    required this.progress,
+    required this.color,
+  });
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = Curves.easeOutCubic.transform(progress.clamp(0.0, 1.0));
+    final fade = 1.0 - progress.clamp(0.0, 1.0);
+    if (fade <= 0) return;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxRadius = Offset(size.width / 2, size.height / 2).distance * 1.05;
+
+    // Soft perimeter highlight ring matching the canvas rounded rectangle.
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16.5));
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = color.withValues(alpha: fade * 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+
+    // Expanding concentric launch ripple across the Draw Pad.
+    final radius1 = maxRadius * t;
+    canvas.drawCircle(
+      center,
+      radius1,
+      Paint()
+        ..color = color.withValues(alpha: fade * 0.14)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2,
+    );
+
+    if (t > 0.18) {
+      final t2 = ((t - 0.18) / 0.82).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        center,
+        maxRadius * 0.72 * t2,
+        Paint()
+          ..color = color.withValues(alpha: fade * 0.08)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MatchRipplePainter old) =>
+      old.progress != progress || old.color != color;
 }

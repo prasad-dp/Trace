@@ -79,9 +79,31 @@ internal object TraceActionRunner {
         }
     }
 
+    private val blockedSchemes = setOf(
+        "intent",
+        "file",
+        "content",
+        "javascript",
+        "data",
+        "vbscript",
+        "blob",
+        "about",
+        "trace",
+        "android-app",
+    )
+
+    private val packageRegex = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+    private val schemeRegex = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*$")
+
+    fun isValidPackageName(context: Context, packageName: String?): Boolean {
+        val pkg = packageName?.trim().orEmpty()
+        if (pkg.isEmpty() || pkg == context.packageName) return false
+        return packageRegex.matches(pkg)
+    }
+
     fun launchPackage(context: Context, packageName: String?): Boolean {
-        val pkg = packageName?.trim()
-        if (pkg.isNullOrEmpty()) return false
+        if (!isValidPackageName(context, packageName)) return false
+        val pkg = packageName!!.trim()
         val pm = context.packageManager
         val intent = pm.getLaunchIntentForPackage(pkg)
             ?: pm.getLeanbackLaunchIntentForPackage(pkg)
@@ -147,21 +169,67 @@ internal object TraceActionRunner {
         }
     }
 
-    fun openUri(context: Context, rawUrl: String): Boolean {
+    fun sanitizeDeepLink(rawUrl: String): String? {
         val trimmed = rawUrl.trim()
-        if (trimmed.isEmpty()) return false
+        if (trimmed.isEmpty() || trimmed.any { it.code in 0..31 || it.code == 127 }) return null
+        val lower = trimmed.lowercase()
+        if (blockedSchemes.any { lower.startsWith("$it:") }) return null
         val normalized = if (
             trimmed.contains("://") ||
-            trimmed.startsWith("tel:") ||
-            trimmed.startsWith("sms:") ||
-            trimmed.startsWith("mailto:")
+            lower.startsWith("tel:") ||
+            lower.startsWith("sms:") ||
+            lower.startsWith("mailto:")
         ) {
             trimmed
         } else {
             "https://$trimmed"
         }
+        val uri = try {
+            Uri.parse(normalized)
+        } catch (_: Exception) {
+            return null
+        }
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (!schemeRegex.matches(scheme) || scheme in blockedSchemes) return null
+        if ((scheme == "http" || scheme == "https") &&
+            (uri.host.isNullOrBlank() || !uri.userInfo.isNullOrEmpty())
+        ) {
+            return null
+        }
+        return normalized
+    }
+
+    fun sanitizeWebUrl(rawUrl: String, httpsOnly: Boolean = false): String? {
+        val safe = sanitizeDeepLink(rawUrl) ?: return null
+        val uri = Uri.parse(safe)
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme != "https" && (httpsOnly || scheme != "http")) return null
+        if (uri.host.isNullOrBlank() || !uri.userInfo.isNullOrEmpty()) return null
+        return safe
+    }
+
+    private fun sanitizeContactTarget(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.code in 0..31 || it.code == 127 }) return null
+        if (trimmed.contains("://")) return null
+        val lower = trimmed.lowercase()
+        if (blockedSchemes.any { lower.startsWith("$it:") }) return null
+        return trimmed
+    }
+
+    private fun sanitizeSingleLineExtra(raw: String?, maxLen: Int = 500): String? {
+        if (raw == null) return null
+        val clean = raw.map { if (it.code in 0..31 || it.code == 127) ' ' else it }
+            .joinToString("")
+            .trim()
+        if (clean.isEmpty()) return null
+        return if (clean.length > maxLen) clean.substring(0, maxLen) else clean
+    }
+
+    fun openUri(context: Context, rawUrl: String): Boolean {
+        val safe = sanitizeDeepLink(rawUrl) ?: return false
         return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized))
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safe))
             launchActivityIntent(context, intent)
         } catch (_: Exception) {
             false
@@ -215,8 +283,9 @@ internal object TraceActionRunner {
             runFlowSteps(context, flowName, steps, index + 1, executed + 1, skipped, onComplete)
         }
 
-        if (step.delayMs > 0) {
-            Handler(Looper.getMainLooper()).postDelayed({ executeAndContinue() }, step.delayMs)
+        val safeDelay = step.delayMs.coerceIn(0L, 10000L)
+        if (safeDelay > 0L) {
+            Handler(Looper.getMainLooper()).postDelayed({ executeAndContinue() }, safeDelay)
         } else {
             executeAndContinue()
         }
@@ -239,31 +308,53 @@ internal object TraceActionRunner {
                 val name = action.label.ifEmpty { action.target }
                 if (ok) "Launched $name" else "Could not launch $name"
             }
-            "url" -> if (openUri(context, action.target)) "Opened ${action.target}" else "Invalid or blocked URL"
-            "phoneCall" -> if (openUri(context, "tel:${action.target}")) "Dialing ${action.target}" else "Could not open dialer"
+            "url" -> {
+                val safe = sanitizeWebUrl(action.target)
+                if (safe != null && openUri(context, safe)) "Opened ${action.target}" else "Invalid or blocked URL"
+            }
+            "phoneCall" -> {
+                val safe = sanitizeContactTarget(action.target)
+                if (safe != null && openUri(context, "tel:$safe")) "Dialing ${action.target}" else "Could not open dialer"
+            }
             "sms" -> {
+                val safe = sanitizeContactTarget(action.target)
                 val body = if (!action.extra.isNullOrEmpty()) "?body=${Uri.encode(action.extra)}" else ""
-                if (openUri(context, "sms:${action.target}$body")) "Messaging ${action.target}" else "Could not open Messages"
+                if (safe != null && openUri(context, "sms:$safe$body")) "Messaging ${action.target}" else "Could not open Messages"
             }
             "email" -> {
-                val subj = if (!action.extra.isNullOrEmpty()) "?subject=${Uri.encode(action.extra)}" else ""
-                if (openUri(context, "mailto:${action.target}$subj")) "Composing email" else "Could not open Mail"
+                val safe = sanitizeContactTarget(action.target)
+                val safeSubj = sanitizeSingleLineExtra(action.extra)
+                val subj = if (!safeSubj.isNullOrEmpty()) "?subject=${Uri.encode(safeSubj)}" else ""
+                if (safe != null && openUri(context, "mailto:$safe$subj")) "Composing email" else "Could not open Mail"
             }
             "clipboardSearch" -> {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
-                if (clipText.isEmpty()) {
-                    "Clipboard is empty"
+                val base = if (action.target.isBlank()) {
+                    "https://www.google.com/search?q="
                 } else {
-                    val base = action.target.ifEmpty { "https://www.google.com/search?q=" }
-                    if (openUri(context, "$base${Uri.encode(clipText)}")) "Searching \"$clipText\"" else "Could not open search"
+                    sanitizeWebUrl(action.target, httpsOnly = true)
+                }
+                if (base == null) {
+                    "Blocked insecure clipboard search URL"
+                } else {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                    if (clipText.isEmpty()) {
+                        "Clipboard is empty"
+                    } else {
+                        if (openUri(context, "$base${Uri.encode(clipText)}")) "Searching \"$clipText\"" else "Could not open search"
+                    }
                 }
             }
             "shortcut" -> {
-                val target = if (action.target.contains("://")) action.target else "https://${action.target}"
-                if (openUri(context, target)) "Triggered shortcut" else "Could not trigger shortcut"
+                val target = if (action.target.contains("://")) {
+                    action.target
+                } else {
+                    "https://${action.target}"
+                }
+                val safe = sanitizeDeepLink(target)
+                if (safe != null && openUri(context, safe)) "Triggered shortcut" else "Could not trigger shortcut"
             }
-            "tasker" -> runTaskerTask(context, action.target).second
+            "tasker" -> runTaskerTask(context, sanitizeSingleLineExtra(action.target, maxLen = 160)).second
             "systemAction" -> runSystemAction(context, action.systemAction ?: action.target)
             else -> "Unsupported action"
         }
