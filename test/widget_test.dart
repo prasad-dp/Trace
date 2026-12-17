@@ -613,6 +613,7 @@ void main() {
     expect(find.text('Overlay Timeout'), findsOneWidget);
     expect(find.text('12s'), findsOneWidget);
     expect(find.text('Floating Bubble Trigger'), findsOneWidget);
+    expect(find.text('Drag Bubble to Dismiss'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('Drawing Timeout'),
@@ -1706,6 +1707,66 @@ void main() {
       find.text('Extract accent tones from your Android 12+ wallpaper'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('FlowBuilderSheet shows contextual overlay hint only when a delayed UI step follows another UI step', (
+    tester,
+  ) async {
+    const muteStep = FlowStep(
+      id: 'm1',
+      action: TraceAction(
+        type: TraceActionType.systemAction,
+        target: 'muteMedia',
+        label: 'Mute Volume',
+        systemAction: SystemActionKind.muteMedia,
+      ),
+    );
+    const appStepImmediate = FlowStep(
+      id: 'a1',
+      action: TraceAction(
+        type: TraceActionType.app,
+        target: 'com.example.one',
+        label: 'App One',
+      ),
+    );
+    const appStepDelayed = FlowStep(
+      id: 'a2',
+      delayMs: 300,
+      action: TraceAction(
+        type: TraceActionType.app,
+        target: 'com.example.two',
+        label: 'App Two',
+      ),
+    );
+
+    // Single delayed app or non-UI + delayed app needs no overlay permission
+    expect(FlowBuilderSheet.hasDelayedBackgroundUiStep(const [appStepDelayed]), isFalse);
+    expect(FlowBuilderSheet.hasDelayedBackgroundUiStep(const [muteStep, appStepDelayed]), isFalse);
+    expect(FlowBuilderSheet.hasDelayedBackgroundUiStep(const [appStepImmediate, appStepImmediate]), isFalse);
+    // Delayed app step after an earlier UI step triggers contextual prompt
+    expect(FlowBuilderSheet.hasDelayedBackgroundUiStep(const [appStepImmediate, appStepDelayed]), isTrue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: TraceTheme.dark(),
+          home: Scaffold(
+            body: FlowBuilderSheet(
+              initialSteps: const [appStepImmediate, appStepDelayed],
+              overlayPermissionChecker: () async => false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Display over other apps'), findsOneWidget);
+    expect(find.text('Grant'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.pumpAndSettle();
+    expect(find.text('Grant'), findsNothing);
   });
 }
 

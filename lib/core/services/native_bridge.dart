@@ -246,6 +246,17 @@ class NativeBridge {
         trimmed.contains('://') || trimmed.startsWith('tel:') || trimmed.startsWith('sms:') || trimmed.startsWith('mailto:')
             ? trimmed
             : 'https://$trimmed';
+    if (Platform.isAndroid) {
+      try {
+        final ok = await _channel.invokeMethod<bool>(
+          'openUrl',
+          {'url': normalized},
+        );
+        if (ok == true) return true;
+      } on PlatformException {
+        // Fall through to url_launcher
+      }
+    }
     final uri = Uri.tryParse(normalized);
     if (uri == null) return false;
     try {

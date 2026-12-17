@@ -33,6 +33,12 @@ internal object TraceActionRunner {
     @Volatile
     private var torchRegistered = false
 
+    @Volatile
+    var isMainForeground = false
+
+    @Volatile
+    var isOverlayVisible = false
+
     fun ensureTorchCallback(context: Context) {
         if (torchRegistered) return
         val cm = context.applicationContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
@@ -104,20 +110,29 @@ internal object TraceActionRunner {
 
     private fun launchActivityIntent(context: Context, intent: Intent): Boolean {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        if (isMainForeground || isOverlayVisible) {
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (_: Exception) {
+                // Fall through to PendingIntent path
+            }
+        }
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val opts = ActivityOptions.makeBasic()
                     .setPendingIntentBackgroundActivityStartMode(
                         ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
                     )
+                val bundle = opts.toBundle()
                 val pi = PendingIntent.getActivity(
                     context,
                     (System.currentTimeMillis() and 0xFFFFFF).toInt(),
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    opts.toBundle()
+                    bundle
                 )
-                pi.send()
+                pi.send(context, 0, null, null, null, null, bundle)
             } else {
                 context.startActivity(intent)
             }
@@ -146,11 +161,8 @@ internal object TraceActionRunner {
             "https://$trimmed"
         }
         return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized))
+            launchActivityIntent(context, intent)
         } catch (_: Exception) {
             false
         }
@@ -426,10 +438,9 @@ internal object TraceActionRunner {
     }
 
     private fun startActivitySafe(context: Context, intent: Intent, successMessage: String): String {
-        return try {
-            context.startActivity(intent)
+        return if (launchActivityIntent(context, intent)) {
             successMessage
-        } catch (_: Exception) {
+        } else {
             "No handler available on this device"
         }
     }

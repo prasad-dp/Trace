@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/models/trace_gesture.dart';
 import '../../core/presets/ios_app_catalog.dart';
 import '../../core/providers/trace_providers.dart';
+import '../../core/services/native_bridge.dart';
 import '../../core/theme/trace_theme.dart';
 import '../library/app_picker_sheet.dart';
 
@@ -16,6 +18,7 @@ class FlowBuilderSheet extends StatefulWidget {
     super.key,
     required this.initialSteps,
     this.onSaveTraceNow,
+    this.overlayPermissionChecker,
   });
 
   final List<FlowStep> initialSteps;
@@ -23,22 +26,96 @@ class FlowBuilderSheet extends StatefulWidget {
   /// Optional callback enabling 1-tap full Trace persistence from Flow Builder.
   final Future<void> Function(List<FlowStep> steps)? onSaveTraceNow;
 
+  /// Optional override for testing overlay permission checks without Android.
+  final Future<bool> Function()? overlayPermissionChecker;
+
+  /// Returns true if executing [action] opens another app or Android UI screen.
+  static bool isUiSwitchingAction(TraceAction action) {
+    switch (action.type) {
+      case TraceActionType.app:
+      case TraceActionType.url:
+      case TraceActionType.phoneCall:
+      case TraceActionType.sms:
+      case TraceActionType.email:
+      case TraceActionType.clipboardSearch:
+      case TraceActionType.shortcut:
+        return true;
+      case TraceActionType.systemAction:
+        return switch (action.systemAction) {
+          SystemActionKind.camera ||
+          SystemActionKind.timer ||
+          SystemActionKind.alarm ||
+          SystemActionKind.wifiSettings ||
+          SystemActionKind.bluetoothSettings =>
+            true,
+          _ => false,
+        };
+      case TraceActionType.flow || TraceActionType.tasker:
+        return false;
+    }
+  }
+
+  /// Returns true when a delayed UI-switching step follows an earlier UI step,
+  /// which requires Android's "Display over other apps" exemption on Android 14+.
+  static bool hasDelayedBackgroundUiStep(List<FlowStep> steps) {
+    var hadPriorUiStep = false;
+    for (final step in steps) {
+      final switchesUi = isUiSwitchingAction(step.action);
+      if (hadPriorUiStep && step.delayMs > 0 && switchesUi) {
+        return true;
+      }
+      if (switchesUi) {
+        hadPriorUiStep = true;
+      }
+    }
+    return false;
+  }
+
   @override
   State<FlowBuilderSheet> createState() => _FlowBuilderSheetState();
 }
 
-class _FlowBuilderSheetState extends State<FlowBuilderSheet> {
+class _FlowBuilderSheetState extends State<FlowBuilderSheet>
+    with WidgetsBindingObserver {
   late List<FlowStep> _steps;
   late final String _initialSnapshot;
   bool _allowExit = false;
   bool _savingNow = false;
+  bool _hasOverlayPermission = true;
+  bool _dismissedOverlayHint = false;
   final _uuid = const Uuid();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _steps = List<FlowStep>.from(widget.initialSteps);
     _initialSnapshot = _encodeSteps(_steps);
+    _refreshOverlayPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshOverlayPermission();
+    }
+  }
+
+  Future<void> _refreshOverlayPermission() async {
+    final checker = widget.overlayPermissionChecker;
+    if (checker == null && !Platform.isAndroid) return;
+    final granted = checker != null
+        ? await checker()
+        : await NativeBridge.checkOverlayPermission();
+    if (mounted && granted != _hasOverlayPermission) {
+      setState(() => _hasOverlayPermission = granted);
+    }
   }
 
   static String _encodeSteps(List<FlowStep> steps) =>
@@ -262,6 +339,60 @@ class _FlowBuilderSheetState extends State<FlowBuilderSheet> {
               ),
             ),
             const SizedBox(height: 12),
+            if (!_hasOverlayPermission &&
+                !_dismissedOverlayHint &&
+                FlowBuilderSheet.hasDelayedBackgroundUiStep(_steps)) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: context.traceColors.proGoldBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: context.traceColors.proGoldBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.layers_outlined,
+                      size: 18,
+                      color: context.traceColors.proGold,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "Grant 'Display over other apps' so delayed app steps work after another screen opens.",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.traceColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: NativeBridge.requestOverlayPermission,
+                      child: const Text('Grant'),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      tooltip: 'Dismiss',
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                      onPressed: () =>
+                          setState(() => _dismissedOverlayHint = true),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (_steps.isEmpty)
               Container(
                 width: double.infinity,

@@ -67,11 +67,17 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        TraceActionRunner.isMainForeground = true
         TraceWidgetHelper.refreshAllWidgets(this)
         val cfg = TraceOverlayPrefs.loadConfig(this)
         if (cfg.floatingBubbleEnabled && Settings.canDrawOverlays(this)) {
             TraceFloatingBubbleService.startOrUpdate(this)
         }
+    }
+
+    override fun onPause() {
+        TraceActionRunner.isMainForeground = false
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -110,6 +116,10 @@ class MainActivity : FlutterActivity() {
                     "launchApp" -> {
                         val pkg = call.argument<String>("packageName")
                         result.success(TraceActionRunner.launchPackage(this, pkg))
+                    }
+                    "openUrl" -> {
+                        val url = call.argument<String>("url") ?: ""
+                        result.success(TraceActionRunner.openUri(this, url))
                     }
                     "performSystemAction" -> {
                         val action = call.argument<String>("action") ?: ""

@@ -128,6 +128,13 @@ class OverlayStudioCard extends ConsumerWidget {
                 ),
               ],
             ),
+            if (!config.permissionGranted) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Grant overlay permission above to activate overlay & bubble triggers.',
+                style: TextStyle(fontSize: 12, color: tc.textSecondary),
+              ),
+            ],
             const SizedBox(height: 8),
             const Divider(height: 16),
             SwitchListTile(
@@ -204,23 +211,12 @@ class OverlayStudioCard extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               title: const Text('Floating Bubble Trigger'),
               subtitle: const Text(
-                'Persistent draggable edge orb to summon Draw Overlay anywhere',
+                'Persistent edge orb to summon Draw Overlay anywhere (drag to × to dismiss)',
               ),
               value: config.floatingBubbleEnabled,
               onChanged: (v) => _toggleBubble(context, ref, v),
             ),
             if (config.floatingBubbleEnabled) ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Drag Bubble to Dismiss'),
-                subtitle: const Text(
-                  'Drop the bubble onto the bottom × target to hide it',
-                ),
-                value: config.floatingBubbleDismissByDrag,
-                onChanged: (v) => notifier.updateConfig(
-                  (c) => c.copyWith(floatingBubbleDismissByDrag: v),
-                ),
-              ),
               _SliderRow(
                 label: 'Bubble Size',
                 valueText: '${config.floatingBubbleRadiusDp}dp',

@@ -393,6 +393,7 @@ class TraceOverlayService : Service() {
 
         try {
             wm.addView(container, params)
+            TraceActionRunner.isOverlayVisible = true
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 container.windowInsetsController?.apply {
                     hide(WindowInsets.Type.statusBars())
@@ -580,6 +581,7 @@ class TraceOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        TraceActionRunner.isOverlayVisible = false
         handler.removeCallbacksAndMessages(null)
         rootContainer?.let {
             try {

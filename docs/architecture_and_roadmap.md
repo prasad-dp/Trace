@@ -52,3 +52,37 @@ REA (`rea-agents@6.10.1`, skill v63) does not download APKs from the Google Play
 1. Download `jadx-headless-mcp-0.7.1-all.jar` and set `REA_JADX_MCP_JAR` to its absolute path.
 2. Place the local `glyf.apk` path in the workspace and restart Antigravity so the registered `rea` MCP server connects.
 3. Call `inspect_android_package` on the local `.apk` path, then compare its manifest triggers, services, and action handlers against `D:\buff_app\glyn`.
+
+---
+
+## 5. Future Enhancements — Android Lock-Screen Trace Mode (Zero-Unlock / Smart Unlock Handoff)
+
+### Why a Standard Overlay Bubble Cannot Be Used on the Lock Screen
+- On Android 12–16+, `WindowManager` forcibly hides all third-party `TYPE_APPLICATION_OVERLAY` (`SYSTEM_ALERT_WINDOW`) windows over Keyguard (`HIDE_NON_SYSTEM_OVERLAY_WINDOWS`).
+- Screen-off touch detection while the display is completely dark requires OEM touch-controller firmware and is unavailable to unrooted Play Store apps.
+- `AccessibilityService` overlays/key-chords face strict Google Play policy rejection for gesture-launcher utilities and Android 13–15 **Restricted Settings** blocks on sideloaded APKs.
+
+### Recommended Universal Architecture (`Android 8–16+`, Play-Store Safe)
+
+1. **Native Lock-Screen Activity (`TraceLockDrawActivity`)**
+   - Configured with `setShowWhenLocked(true)` (and `setTurnScreenOn(true)` when woken by triggers), `launchMode="singleInstance"`, translucent dark theme, and `excludeFromRecents="true"`.
+   - Reuses `TraceOverlayView` and `TraceNativeRecognizer` (`$P+` + length, turn, closure, multi-stroke crossing, touch smoothing, and Top-2 ambiguity guards) in pure Kotlin for `< 30 ms` opening with zero Flutter engine cold-start latency.
+   - Displays only a clean minimal drawing surface while locked (never exposes the user's saved Trace list or private targets).
+
+2. **Two-Tier Execution & Seamless Keyguard Handoff (`LockScreenExecutor` + `TraceActionRunner`)**
+   - **Tier 1 — Immediate Execution While Locked (no PIN/fingerprint prompt):**
+     - `Flashlight` toggle (`CameraManager.setTorchMode`)
+     - `Media Controls` (`mediaPlayPause`, `mediaNext`, `mediaPrevious`, `volumeUp`, `volumeDown`, `muteMedia`, `unmuteMedia`, `volumeMute`)
+     - `Secure Camera` (`MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE`) when triggered while `KeyguardManager.isKeyguardLocked`
+     - Background `Tasker` broadcast (`ACTION_TASK`) and any Flow consisting strictly of Tier 1 steps
+   - **Tier 2 — Prompt Unlock Once, Then Auto-Execute (`KeyguardManager.requestDismissKeyguard`):**
+     - `Launch App`, `Website / Deep Link`, `Quick Call / SMS / Email`, `Clipboard Search`, `Timer / Alarm / Wi-Fi / Bluetooth Settings`, and any `Flow` containing UI-switching steps.
+     - On gesture match, Trace immediately calls `keyguardManager.requestDismissKeyguard(activity, KeyguardDismissCallback)`:
+       - `onDismissSucceeded()`: Immediately launches the matched App / URL / Flow via `TraceActionRunner.runTraceItem(...)` without requiring the user to redraw the gesture, then closes `TraceLockDrawActivity`.
+       - `onDismissCancelled()` / `onDismissError()`: Aborts cleanly, resets canvas, and keeps the phone locked.
+
+3. **Universal Multi-OEM Entry Triggers**
+   - **Quick Settings Tile (`TraceTileService`):** Checks `isLocked` when tapped; if locked and Lock-Screen Trace Mode is enabled in Studio, launches `TraceLockDrawActivity` directly via `startActivityAndCollapse(...)`. Works across Pixel, Samsung, Xiaomi, OnePlus, Motorola, and stock AOSP *(unless the user explicitly enforces "Require unlock to use Quick Settings" at OS level)*.
+   - **Lock Pad Launcher / Corner Shortcut Alias:** Exported shortcut alias targeting `TraceLockDrawActivity` for OEMs supporting custom Lock-Screen corner shortcuts or side-button double-press (Samsung One UI, Xiaomi, Nothing OS, OxygenOS, Motorola).
+   - **Optional Digital Assistant Role (`ACTION_ASSIST`):** Opt-in power-hold / corner-swipe trigger for users willing to assign Trace as their device Assistant.
+   - **Studio Controls:** Add an opt-in **Lock-Screen Trace Mode** toggle under **Triggers & Quick Access** clearly noting that hardware toggles run locked while Apps, URLs, and UI Flows trigger unlock first.

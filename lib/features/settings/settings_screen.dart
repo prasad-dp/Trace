@@ -371,13 +371,90 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
 
-          const _SectionHeader('Canvas & Stroke'),
+          const _SectionHeader('Appearance & Canvas'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const Text(
+                    'Theme',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<TraceThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: TraceThemeMode.system,
+                          label: Text('System'),
+                          icon: Icon(Icons.brightness_auto_rounded, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: TraceThemeMode.light,
+                          label: Text('Light'),
+                          icon: Icon(Icons.light_mode_rounded, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: TraceThemeMode.dark,
+                          label: Text('Dark'),
+                          icon: Icon(Icons.dark_mode_rounded, size: 18),
+                        ),
+                      ],
+                      selected: {settings.themeMode},
+                      onSelectionChanged: (selection) => ref
+                          .read(settingsProvider.notifier)
+                          .update((s) => s.copyWith(themeMode: selection.first)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (context) {
+                      final dynPalette =
+                          ref.watch(dynamicWallpaperPaletteProvider);
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Row(
+                          children: [
+                            const Flexible(
+                              child: Text('Material You Wallpaper Theme'),
+                            ),
+                            if (dynPalette != null) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: dynPalette.preview,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: tc.borderStrong,
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        subtitle: Text(
+                          dynPalette != null
+                              ? 'Extract accent tones from your Android 12+ wallpaper'
+                              : 'Uses wallpaper accent on Android 12+ devices',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tc.textSecondary,
+                          ),
+                        ),
+                        value: settings.useDynamicColor,
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .update((s) => s.copyWith(useDynamicColor: v)),
+                      );
+                    },
+                  ),
+                  const Divider(height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -518,13 +595,25 @@ class SettingsScreen extends ConsumerWidget {
                         .read(settingsProvider.notifier)
                         .update((s) => s.copyWith(glowIntensity: v)),
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Canvas Dot Grid'),
+                    subtitle: Text(
+                      'Show subtle alignment dots on the Draw Pad',
+                      style: TextStyle(fontSize: 12, color: tc.textSecondary),
+                    ),
+                    value: settings.showGrid,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .update((s) => s.copyWith(showGrid: v)),
+                  ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 18),
 
-          const _SectionHeader('Recognition & Triggers'),
+          const _SectionHeader('Recognition & Matching'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -551,7 +640,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'How long to wait after each stroke before recognizing & launching your pattern.',
+                    'How long to wait after lifting your finger before matching — raise this for slow 2-stroke gestures.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   Slider(
@@ -568,7 +657,10 @@ class SettingsScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Confidence Threshold'),
+                      const Text(
+                        'Confidence Threshold',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       Text(
                         '${(settings.confidenceThreshold * 100).round()}%',
                         style: TraceTheme.tabular(
@@ -580,7 +672,12 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Lower is more forgiving · Higher prevents accidental launches.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -613,6 +710,10 @@ class SettingsScreen extends ConsumerWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Live Candidate Preview'),
+                    subtitle: Text(
+                      'Show top matching gesture chips above the pad while drawing',
+                      style: TextStyle(fontSize: 12, color: tc.textSecondary),
+                    ),
                     value: settings.showLiveMatchPreview,
                     onChanged: (v) => ref
                         .read(settingsProvider.notifier)
@@ -620,15 +721,11 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Canvas Dot Grid'),
-                    value: settings.showGrid,
-                    onChanged: (v) => ref
-                        .read(settingsProvider.notifier)
-                        .update((s) => s.copyWith(showGrid: v)),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
                     title: const Text('Haptic Feedback'),
+                    subtitle: Text(
+                      'Vibrate lightly when a gesture matches',
+                      style: TextStyle(fontSize: 12, color: tc.textSecondary),
+                    ),
                     value: settings.hapticFeedback,
                     onChanged: (v) => ref
                         .read(settingsProvider.notifier)
@@ -645,96 +742,17 @@ class SettingsScreen extends ConsumerWidget {
                     trailing: const TraceChevron(),
                     onTap: () => GestureSandboxScreen.open(context),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Theme',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<TraceThemeMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TraceThemeMode.system,
-                          label: Text('System'),
-                          icon: Icon(Icons.brightness_auto_rounded, size: 18),
-                        ),
-                        ButtonSegment(
-                          value: TraceThemeMode.light,
-                          label: Text('Light'),
-                          icon: Icon(Icons.light_mode_rounded, size: 18),
-                        ),
-                        ButtonSegment(
-                          value: TraceThemeMode.dark,
-                          label: Text('Dark'),
-                          icon: Icon(Icons.dark_mode_rounded, size: 18),
-                        ),
-                      ],
-                      selected: {settings.themeMode},
-                      onSelectionChanged: (selection) => ref
-                          .read(settingsProvider.notifier)
-                          .update((s) => s.copyWith(themeMode: selection.first)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Builder(
-                    builder: (context) {
-                      final dynPalette =
-                          ref.watch(dynamicWallpaperPaletteProvider);
-                      return SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Row(
-                          children: [
-                            const Flexible(
-                              child: Text('Material You Wallpaper Theme'),
-                            ),
-                            if (dynPalette != null) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: dynPalette.preview,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: tc.borderStrong,
-                                    width: 1,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          dynPalette != null
-                              ? 'Extract accent tones from your Android 12+ wallpaper'
-                              : 'Uses wallpaper accent on Android 12+ devices',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: tc.textSecondary,
-                          ),
-                        ),
-                        value: settings.useDynamicColor,
-                        onChanged: (v) => ref
-                            .read(settingsProvider.notifier)
-                            .update((s) => s.copyWith(useDynamicColor: v)),
-                      );
-                    },
-                  ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 18),
 
-          const _SectionHeader('Trigger Components'),
+          const _SectionHeader('Triggers & Quick Access'),
           const OverlayStudioCard(),
           const SizedBox(height: 12),
           const WidgetGalleryCard(),
-          const SizedBox(height: 18),
-
-          const _SectionHeader('Quick Access'),
+          const SizedBox(height: 12),
           Card(
             child: Column(
               children: [

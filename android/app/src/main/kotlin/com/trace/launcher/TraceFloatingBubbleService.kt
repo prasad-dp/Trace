@@ -170,7 +170,7 @@ class TraceFloatingBubbleService : Service() {
                     val dy = event.rawY - downY
                     if (abs(dx) > 10 || abs(dy) > 10) {
                         moved = true
-                        if (config.floatingBubbleDismissByDrag && dismissZone == null) {
+                        if (dismissZone == null) {
                             showDismissZone()
                         }
                     }
@@ -187,7 +187,7 @@ class TraceFloatingBubbleService : Service() {
                     bubble.alpha = config.floatingBubbleIdleOpacityPercent / 100f
                     if (!moved) {
                         TraceOverlayService.start(this)
-                    } else if (config.floatingBubbleDismissByDrag && isInDismissZone(params, screenW, screenH, density)) {
+                    } else if (isInDismissZone(params, screenW, screenH, density)) {
                         TraceOverlayPrefs.setFloatingBubbleEnabled(this, false)
                         stopSelf()
                     } else {
